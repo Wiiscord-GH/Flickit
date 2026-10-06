@@ -1,6 +1,12 @@
-   import { createClient } from '@supabase/supabase-js'
+import { createClient } from '@supabase/supabase-js'
 
-   export const supabase = createClient(
-     import.meta.env.VITE_SUPABASE_URL,
-     import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-   )
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error(
+    'VITE_SUPABASE_URL und VITE_SUPABASE_PUBLISHABLE_KEY müssen in .env.local gesetzt sein.',
+  )
+}
+
+export const supabase = createClient(supabaseUrl, supabaseKey)

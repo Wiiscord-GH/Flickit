@@ -1,75 +1,52 @@
-# React + TypeScript + Vite
+# Flickit
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Web-App mit React, TypeScript und Vite. UI mit MUI, Backend mit Supabase.
 
-Currently, two official plugins are available:
+## Tech-Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- [React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
+- [Vite](https://vite.dev/) als Build-Tool
+- [MUI](https://mui.com/material-ui/) (Material UI) mit Roboto-Schrift
+- [Supabase](https://supabase.com/) als Backend
+- [React Router](https://reactrouter.com/) für das Routing
 
-## React Compiler
+## Einrichtung
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Abhängigkeiten installieren:
 
-## Expanding the ESLint configuration
+   ```bash
+   npm install
+   ```
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+2. `.env.example` nach `.env.local` kopieren und die Supabase-Werte eintragen
+   (zu finden im Supabase-Dashboard unter *Project Settings → API*):
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+   ```bash
+   cp .env.example .env.local
+   ```
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+3. Entwicklungsserver starten:
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+   ```bash
+   npm run dev
+   ```
+
+## Scripts
+
+| Befehl            | Beschreibung                          |
+| ----------------- | ------------------------------------- |
+| `npm run dev`     | Startet den Entwicklungsserver        |
+| `npm run build`   | Typprüfung und Produktions-Build      |
+| `npm run lint`    | Prüft den Code mit ESLint             |
+| `npm run preview` | Zeigt den Produktions-Build lokal an  |
+
+## Ordnerstruktur
 
 ```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+src/
+├── lib/
+│   └── supabaseClient.ts   # Supabase-Client
+├── App.tsx                 # Haupt-Komponente
+├── main.tsx                # Einstiegspunkt (MUI-Theme)
+└── vite-env.d.ts           # Typen für Umgebungsvariablen
 ```
