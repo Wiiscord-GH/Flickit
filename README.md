@@ -63,14 +63,68 @@ export SUPABASE_DB_PASSWORD='dein-db-passwort'
 > Das DB-Passwort gehört **nicht** in `.env.local` – diese Datei ist für das
 > Frontend gedacht und darf nur den Publishable Key enthalten.
 
-### Workflow für Schema-Änderungen
+### Migrationen
 
-```bash
-npm run db:migration -- <name>   # neue SQL-Datei in supabase/migrations/ anlegen
-# SQL in die neue Datei schreiben
-npm run db:push                  # Migrationen in die Cloud übertragen
-npm run db:types                 # TypeScript-Typen neu generieren
-```
+| Datei                                | Inhalt                                                                                         |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `20261007074305_create_profiles.sql` | Tabelle `profiles` (1:1 zu `auth.users`) mit RLS; bei jeder Registrierung wird ein Profil angelegt |
+
+### Anleitung: Neue Migration erstellen und einspielen
+
+1. **Migration anlegen.** Den Namen in `snake_case` wählen und so, dass er die
+   Änderung beschreibt (z. B. `create_movies`, `add_bio_to_profiles`):
+
+   ```bash
+   npm run db:migration -- create_movies
+   ```
+
+   Die CLI legt `supabase/migrations/<zeitstempel>_create_movies.sql` an. Der
+   Zeitstempel bestimmt die Reihenfolge, in der Migrationen ausgeführt werden.
+
+2. **SQL schreiben.** Für jede neue Tabelle in `public` gilt:
+   - Row Level Security einschalten (`alter table … enable row level security;`)
+     und passende Policies anlegen. Ohne Policies ist die Tabelle über die API
+     nicht erreichbar, ohne RLS ist sie für **alle** les- und schreibbar.
+   - In Policies `(select auth.uid())` statt `auth.uid()` verwenden (bessere
+     Performance).
+   - Funktionen mit `set search_path = ''` anlegen und Objekte voll
+     qualifizieren (`public.profiles`).
+
+3. **Status prüfen.** Zeigt, welche Migrationen lokal und in der Cloud
+   vorhanden sind:
+
+   ```bash
+   npm run db:status
+   ```
+
+4. **Probelauf.** Zeigt, welche Migrationen übertragen würden, ohne etwas zu
+   ändern:
+
+   ```bash
+   npx supabase db push --dry-run
+   ```
+
+5. **In die Cloud übertragen.** Das Passwort muss gesetzt sein (siehe oben):
+
+   ```bash
+   npm run db:push
+   ```
+
+   Schlägt eine Migration fehl, wird sie komplett zurückgerollt. Dann das SQL
+   korrigieren und erneut pushen.
+
+6. **TypeScript-Typen aktualisieren** und die Änderungen committen
+   (Migration **und** `src/lib/database.types.ts`):
+
+   ```bash
+   npm run db:types
+   ```
+
+> **Wichtig:** Bereits gepushte Migrationen nie nachträglich ändern oder
+> löschen. Die Cloud-Datenbank merkt sich, welche Dateien ausgeführt wurden;
+> Änderungen daran werden nicht erneut angewendet. Korrekturen immer als neue
+> Migration anlegen. Schema-Änderungen auch nicht direkt im Dashboard machen,
+> sonst laufen Cloud und `supabase/migrations/` auseinander.
 
 ## Scripts
 
@@ -82,19 +136,40 @@ npm run db:types                 # TypeScript-Typen neu generieren
 | `npm run preview`              | Zeigt den Produktions-Build lokal an                 |
 | `npm run db:migration -- name` | Legt eine neue Migration an                          |
 | `npm run db:push`              | Überträgt Migrationen ins Supabase-Cloud-Projekt     |
+| `npm run db:status`            | Zeigt lokale und Cloud-Migrationen im Vergleich      |
 | `npm run db:types`             | Generiert `src/lib/database.types.ts` aus dem Schema |
 
 ## Ordnerstruktur
 
 ```
 src/
+├── layouts/
+│   └── RootLayout.tsx      # Grundgerüst (AppBar + Inhalt) für alle Seiten
+├── pages/
+│   ├── HomePage.tsx        # Startseite (/)
+│   ├── NotFoundPage.tsx    # 404-Seite
+│   └── ErrorPage.tsx       # Fehlerseite bei unerwarteten Fehlern
 ├── lib/
 │   ├── supabaseClient.ts   # Supabase-Client (typisiert)
 │   └── database.types.ts   # Generierte DB-Typen (npm run db:types)
-├── App.tsx                 # Haupt-Komponente
-├── main.tsx                # Einstiegspunkt (MUI-Theme)
+├── router.tsx              # Routen-Definition
+├── theme.ts                # MUI-Theme
+├── main.tsx                # Einstiegspunkt
 └── vite-env.d.ts           # Typen für Umgebungsvariablen
 supabase/
 ├── config.toml             # CLI-Konfiguration
 └── migrations/             # SQL-Migrationen (über npm run db:migration)
 ```
+
+## Neue Seite anlegen
+
+1. Komponente in `src/pages/` anlegen, z. B. `src/pages/BeispielPage.tsx`.
+2. Route in `src/router.tsx` unter `children` eintragen:
+
+   ```tsx
+   { path: 'beispiel', element: <BeispielPage /> },
+   ```
+
+Die Seite wird automatisch innerhalb von `RootLayout` gerendert. Links
+zwischen Seiten über `Link` aus `react-router` setzen, bei MUI-Komponenten
+z. B. `<Button component={Link} to="/beispiel">`.
