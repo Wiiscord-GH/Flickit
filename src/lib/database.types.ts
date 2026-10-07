@@ -39,30 +39,90 @@ export type Database = {
   }
   public: {
     Tables: {
-      profiles: {
+      station_tools: {
         Row: {
-          avatar_url: string | null
-          created_at: string
-          display_name: string | null
-          id: string
-          updated_at: string
-          username: string | null
+          last_confirmed_at: string
+          station_id: number
+          status: Database["public"]["Enums"]["tool_status"]
+          tool_id: number
         }
         Insert: {
-          avatar_url?: string | null
-          created_at?: string
-          display_name?: string | null
-          id: string
-          updated_at?: string
-          username?: string | null
+          last_confirmed_at?: string
+          station_id: number
+          status?: Database["public"]["Enums"]["tool_status"]
+          tool_id: number
         }
         Update: {
-          avatar_url?: string | null
+          last_confirmed_at?: string
+          station_id?: number
+          status?: Database["public"]["Enums"]["tool_status"]
+          tool_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "station_tools_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "station_tools_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "tools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stations: {
+        Row: {
+          address: string | null
+          created_at: string
+          id: number
+          lat: number
+          lng: number
+          name: string | null
+          operator: string | null
+          osm_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
           created_at?: string
-          display_name?: string | null
-          id?: string
+          id?: never
+          lat: number
+          lng: number
+          name?: string | null
+          operator?: string | null
+          osm_id?: string | null
           updated_at?: string
-          username?: string | null
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          id?: never
+          lat?: number
+          lng?: number
+          name?: string | null
+          operator?: string | null
+          osm_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      tools: {
+        Row: {
+          id: number
+          name: string
+        }
+        Insert: {
+          id?: never
+          name: string
+        }
+        Update: {
+          id?: never
+          name?: string
         }
         Relationships: []
       }
@@ -74,7 +134,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      tool_status: "vorhanden" | "fehlt" | "defekt"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -204,6 +264,8 @@ export const Constants = {
     Enums: {},
   },
   public: {
-    Enums: {},
+    Enums: {
+      tool_status: ["vorhanden", "fehlt", "defekt"],
+    },
   },
 } as const

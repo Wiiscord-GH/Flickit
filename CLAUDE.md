@@ -8,8 +8,8 @@ conventions, gotchas and new tables/routes here.
 **Flickit** (from *flicken*; official name in the team's deliverables:
 "Fahrradreparaturstationen-Community") – university team project (FHV, course
 "Projektbasierter Einstieg ins Software Engineering", Team A). Stack: React 19 + TypeScript
-+ Vite 8, MUI 9 (dark theme), React Router 8, Supabase (cloud, no local Docker).
-Early stage: app shell with two tabs (Karte, Anleitungen – both still placeholders) and a `profiles` table.
++ Vite 8, MUI 9 (light/dark follows the OS), React Router 8, Supabase (cloud, no local Docker).
+Early stage: app shell with two tabs – **Karte** (Leaflet map with the repair stations from Supabase, user location and bike routes) and **Anleitungen** (placeholder). Tables: `stations`, `tools`, `station_tools`.
 
 Setup and DB workflow for humans: [README.md](README.md).
 
@@ -50,7 +50,7 @@ Rejected: "Karte zuerst" (manual searching) and "Problem zuerst" (needs a diagno
 1. "Welches Werkzeug brauchst du?" – tool checkboxes (Pumpe, Reifenadapter, Schraubenzieher, Inbus) → "Suchen"
 2. "Passende Stationen" – only stations that have **all** selected tools working, sorted by distance (browser geolocation)
 3. Station detail with per-tool status → "Mangel melden" (pick tool, "Meldung senden", no login)
-4. "Alternative Station" – nearest station with that tool + "Route zeigen" (handing off to the maps app is enough)
+4. "Alternative Station" – nearest station with that tool + "Route zeigen" (handing off to the maps app would be enough; the app draws the route in the map instead, see *Map*)
 
 Later: repair guides per defect (Annett), ratings, photos, maintenance dashboard for station operators (ÖAMTC), English UI/pictograms.
 
@@ -69,10 +69,12 @@ but must still work.**
 
 ### Domain / data model
 
-Planned tables, **not implemented yet** (discuss with the team before migrating):
+Implemented (details under *Current schema*):
 - `stations` – name, lat/lng, address, operator
 - `tools` – catalogue: Pumpe, Ventiladapter, Reifenheber, Inbus, Torx T25, Konusschlüssel 8/10 + 9/11, Steuersatz-/Pedalschlüssel, Schraubenzieher (based on ÖAMTC station equipment)
 - `station_tools` – station × tool, status (vorhanden/fehlt/defekt), last_confirmed_at. Availability lives here, not on the tool.
+
+Planned, **not implemented yet** (discuss with the team before migrating):
 - `reports` – station, tool, kind, status (offen/erledigt), created_at; anonymous insert allowed
 - later: `defects`, `repair_guides` (steps, required tools)
 - Route, user location and bike are not stored.
@@ -83,7 +85,8 @@ Planned tables, **not implemented yet** (discuss with the team before migrating)
 - Crowdsourced data can't *guarantee* equipment, so show status age and confirmations instead.
 - Anonymous reports can be abused. Needs mitigation: rate limits, a "gemeldet" status, confirmation by other users, admin review.
 - Which valve types/adapters should the catalogue track? Road bikes usually have Presta/Sclaverand valves, others Schrader or Dunlop.
-- `profiles` + auth assume accounts. The core flow needs RLS policies for the `anon` role (read stations, insert reports).
+- The start data (74 stations in Vorarlberg) was imported once from OpenStreetMap: ODbL licence, so the "© OpenStreetMap" attribution must stay visible. OSM only says clearly whether there is a pump (and, rarely, a screwdriver), so every other tool is unknown (no `station_tools` row) until someone confirms it. Addresses are the nearest street from Nominatim. There is no way yet to add or edit stations except new migrations.
+- No user accounts: the `profiles` table was dropped again (`drop_profiles`), nothing in the app uses Supabase Auth. The core flow runs as `anon`: reading stations/tools is done, inserting reports is still open.
 
 ## Language
 
@@ -100,9 +103,11 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 - [src/router.tsx](src/router.tsx) – all pages are children of `RootLayout`; add new routes above the `*` route. `/` = `MapPage`, `/anleitungen` = `GuidesPage`
 - [src/layouts/RootLayout.tsx](src/layouts/RootLayout.tsx) – app navigation from the `navItems` array: **floating, pill-shaped bottom tab bar on mobile** (translucent with blur), permanent side drawer from `md` up. No global AppBar – each page renders its own header. `main` is a flex column, so a page can fill the screen with `flex: 1` (as the map does). `main` has **no bottom padding** – content runs behind the floating tab bar; scrollable pages must reserve space themselves with `bottomNavSpace` from [src/layouts/bottomNav.ts](src/layouts/bottomNav.ts) (`pb`/`mb`).
 - [src/pages/](src/pages/) – one file per page. Page headers/text use `<Container maxWidth="md" sx={{ mx: 0, px: { md: 4 } }}>` – left-aligned next to the desktop drawer. Empty states are centred in the whole remaining area (`flex: 1` box), not inside the container.
-- [src/components/](src/components/) – shared components (`EmptyState`)
+- [src/components/](src/components/) – shared components (`EmptyState`, `StationCard`)
+- [src/hooks/](src/hooks/) – `useGeolocation` (browser location, never stored), `useStations` (loads all stations once from Supabase)
 - [src/theme.ts](src/theme.ts) – MUI theme: light/dark follows the OS (`colorSchemes` + `cssVariables`), primary green, radius 12. Use theme tokens (`primary.main`, `action.selected`, `var(--mui-palette-…)`) instead of hard-coded colours.
 - [src/lib/supabaseClient.ts](src/lib/supabaseClient.ts) – typed `supabase` client
+- [src/lib/stations.ts](src/lib/stations.ts), [src/lib/routing.ts](src/lib/routing.ts), [src/lib/mapIcons.ts](src/lib/mapIcons.ts) – station query (Supabase), bike routing, marker icons (see *Map* below)
 - [src/lib/database.types.ts](src/lib/database.types.ts) – **generated** by `db:types`, never edit by hand
 - [supabase/migrations/](supabase/migrations/) – the source of truth for the schema
 
@@ -113,6 +118,18 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 - MUI from the barrel (`@mui/material`), style via `sx`, no CSS files. Responsive values mobile-first: the base value is for phones, overrides go in `sm`/`md`.
 - Router APIs from `react-router`; links on MUI components via `component={Link} to="…"`.
 - `verbatimModuleSyntax` → `import type` for type-only imports.
+
+## Map
+
+- **Leaflet + react-leaflet** with OpenStreetMap tiles: free, no API key, simple API. `leaflet/dist/leaflet.css` is imported in `MapPage` – the one allowed CSS import.
+- Stations come from our own `stations` table (with `station_tools` → `tools` embedded), **all at once** when the page opens. The API returns at most 1000 rows by default, so once there are more stations, load only the visible map area (filter on `lat`/`lng`).
+- External services, both free without a key but only meant for light use (replace before real operation):
+  - Routes: FOSSGIS OSRM bike profile (`routing.openstreetmap.de/routed-bike`), drawn in the map. There is deliberately no hand-off to a navigation app (removed on request). The route is calculated once from the location at the time of the tap and does **not** follow the user while riding (decided to keep it that way).
+  - Tiles: `tile.openstreetmap.org`; the attribution "© OpenStreetMap" must stay visible (ODbL, also covers the imported station data). The optional "Leaflet" prefix is switched off (`prefix={false}`) on request.
+- Leaflet renders its own HTML, so it is styled with class names (`station-marker`, `user-location`, `route-line`, …) in `mapStyles` in `MapPage`, using `var(--mui-palette-…)`. Markers are `divIcon`s (Leaflet's default marker images break in the Vite build). Dark mode darkens the tiles with a CSS filter.
+- `MapPage` is full-bleed without a header; overlays (notices top, location button + `StationCard` bottom) sit above the map with `zIndex: 1` (the map container has `zIndex: 0`, so Leaflet's own z-indexes stay inside it). Leaflet's bottom controls are lifted above the tab bar with `bottomNavSpace`.
+- Geolocation only works on **HTTPS or localhost**. On a phone over `vite --host` (plain http) the location stays unavailable.
+- Firefox logs "MouseEvent.mozPressure / mozInputSource sollte nicht mehr verwendet werden" on map clicks. It comes from Leaflet 1.9.4 itself (it copies every click event with `extend({}, e)` for its `preclick` event), is harmless and can't be fixed in our code. Only Leaflet 2 changes this, and react-leaflet 5 doesn't support it yet.
 
 ## Environment
 
@@ -128,4 +145,8 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 
 ### Current schema
 
-- `public.profiles` – 1:1 with `auth.users` (cascade delete): `username` (unique, 3–30 chars), `display_name`, `avatar_url`, timestamps. Authenticated users can read all profiles and update only their own. It is created automatically on sign-up by the trigger `on_auth_user_created` → `handle_new_user()`. `updated_at` is set by `set_updated_at()`.
+- `public.set_updated_at()` – trigger function that sets `updated_at`. It comes from `create_profiles`; `profiles` itself (with `handle_new_user()` and the trigger on `auth.users`) was removed by `drop_profiles`, but `stations` still uses this function – don't drop it.
+- `public.stations` – `id` (bigint identity), `name` (nullable, most stations have none → UI shows "Reparaturstation"), `lat`/`lng` (double precision), `address`, `operator`, `osm_id` (unique, origin of imported rows), timestamps (`updated_at` via `set_updated_at()`).
+- `public.tools` – catalogue (`id`, unique `name`); the id order is the display order.
+- `public.station_tools` – PK (`station_id`, `tool_id`), `status` (enum `tool_status`: vorhanden/fehlt/defekt), `last_confirmed_at`. Cascade delete with the station. No row = status unknown.
+- `stations`, `tools`, `station_tools`: `anon` and `authenticated` may only **read** (select policies + grants). There are no write policies yet; data only comes through migrations.

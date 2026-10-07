@@ -9,6 +9,7 @@ Web-App mit React, TypeScript und Vite. UI mit MUI, Backend mit Supabase.
 - [MUI](https://mui.com/material-ui/) (Material UI) mit Roboto-Schrift
 - [Supabase](https://supabase.com/) als Backend (gehostet in der Supabase-Cloud)
 - [React Router](https://reactrouter.com/) für das Routing
+- [Leaflet](https://leafletjs.com/) mit [OpenStreetMap](https://www.openstreetmap.org/) für die Karte, Fahrradrouten über [OSRM](https://routing.openstreetmap.de/) (beides ohne API-Key); die Reparaturstationen liegen in Supabase
 
 ## Einrichtung
 
@@ -67,12 +68,15 @@ export SUPABASE_DB_PASSWORD='dein-db-passwort'
 
 | Datei                                | Inhalt                                                                                         |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `20261007074305_create_profiles.sql` | Tabelle `profiles` (1:1 zu `auth.users`) mit RLS; bei jeder Registrierung wird ein Profil angelegt |
+| `20261007074305_create_profiles.sql` | Tabelle `profiles` (1:1 zu `auth.users`) und Funktion `set_updated_at()`; `profiles` ist inzwischen wieder entfernt |
+| `20261007205007_create_stations_and_tools.sql` | Tabellen `stations`, `tools` (Werkzeugkatalog) und `station_tools` (Werkzeugstatus pro Station), für alle lesbar |
+| `20261007205009_seed_stations_vorarlberg.sql` | Startdaten: 74 Reparaturstationen in Vorarlberg, einmalig aus OpenStreetMap importiert |
+| `20261007210145_drop_profiles.sql` | Entfernt `profiles` samt Registrierungs-Trigger; `set_updated_at()` bleibt (wird von `stations` genutzt) |
 
 ### Anleitung: Neue Migration erstellen und einspielen
 
 1. **Migration anlegen.** Den Namen in `snake_case` wählen und so, dass er die
-   Änderung beschreibt (z. B. `create_movies`, `add_bio_to_profiles`):
+   Änderung beschreibt (z. B. `create_movies`, `add_opening_hours_to_stations`):
 
    ```bash
    npm run db:migration -- create_movies
@@ -88,7 +92,7 @@ export SUPABASE_DB_PASSWORD='dein-db-passwort'
    - In Policies `(select auth.uid())` statt `auth.uid()` verwenden (bessere
      Performance).
    - Funktionen mit `set search_path = ''` anlegen und Objekte voll
-     qualifizieren (`public.profiles`).
+     qualifizieren (`public.stations`).
 
 3. **Status prüfen.** Zeigt, welche Migrationen lokal und in der Cloud
    vorhanden sind:
@@ -144,9 +148,14 @@ export SUPABASE_DB_PASSWORD='dein-db-passwort'
 ```
 src/
 ├── components/
-│   └── EmptyState.tsx      # Hinweis für Bereiche ohne Inhalt
+│   ├── EmptyState.tsx      # Hinweis für Bereiche ohne Inhalt
+│   └── StationCard.tsx     # Details zur ausgewählten Station auf der Karte
+├── hooks/
+│   ├── useGeolocation.ts   # Standort des Geräts (wird nicht gespeichert)
+│   └── useStations.ts      # Lädt die Reparaturstationen aus Supabase
 ├── layouts/
-│   └── RootLayout.tsx      # Grundgerüst: Tab-Leiste unten (mobil) bzw. Seitenleiste (Desktop)
+│   ├── RootLayout.tsx      # Grundgerüst: Tab-Leiste unten (mobil) bzw. Seitenleiste (Desktop)
+│   └── bottomNav.ts        # Maße der Tab-Leiste, Abstand für scrollbare Seiten
 ├── pages/
 │   ├── MapPage.tsx         # Kartenansicht (/)
 │   ├── GuidesPage.tsx      # Anleitungen (/anleitungen)
@@ -154,7 +163,10 @@ src/
 │   └── ErrorPage.tsx       # Fehlerseite bei unerwarteten Fehlern
 ├── lib/
 │   ├── supabaseClient.ts   # Supabase-Client (typisiert)
-│   └── database.types.ts   # Generierte DB-Typen (npm run db:types)
+│   ├── database.types.ts   # Generierte DB-Typen (npm run db:types)
+│   ├── stations.ts         # Abfrage der Stationen samt Werkzeugstatus
+│   ├── routing.ts          # Fahrradrouten (OSRM)
+│   └── mapIcons.ts         # Marker-Symbole für die Karte
 ├── router.tsx              # Routen-Definition
 ├── theme.ts                # MUI-Theme
 ├── main.tsx                # Einstiegspunkt

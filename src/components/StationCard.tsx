@@ -1,0 +1,142 @@
+import type { ReactElement } from 'react'
+import { Alert, Box, Button, Chip, IconButton, Paper, Typography } from '@mui/material'
+import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined'
+import CloseIcon from '@mui/icons-material/Close'
+import DirectionsIcon from '@mui/icons-material/Directions'
+import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike'
+import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
+import RemoveCircleOutlinedIcon from '@mui/icons-material/RemoveCircleOutlined'
+import type { BikeRoute } from '../lib/routing'
+import type { Station, ToolStatus } from '../lib/stations'
+
+export type RouteStatus = 'idle' | 'loading' | 'error'
+
+// Darstellung je Werkzeugstatus; der Status steht auch im Text, nicht nur in der Farbe
+const STATUS_CHIPS: Record<
+  ToolStatus,
+  { color: 'success' | 'warning' | 'error'; icon: ReactElement; suffix: string }
+> = {
+  vorhanden: { color: 'success', icon: <CheckCircleOutlinedIcon />, suffix: '' },
+  fehlt: { color: 'warning', icon: <RemoveCircleOutlinedIcon />, suffix: ' fehlt' },
+  defekt: { color: 'error', icon: <ErrorOutlinedIcon />, suffix: ' defekt' },
+}
+
+type StationCardProps = {
+  station: Station
+  distance: number | null // Luftlinie in Metern; null, solange der Standort fehlt
+  route: BikeRoute | null
+  routeStatus: RouteStatus
+  onShowRoute: () => void
+  onClose: () => void
+}
+
+// Details zur ausgewählten Station, schwebt unten über der Karte
+function StationCard({
+  station,
+  distance,
+  route,
+  routeStatus,
+  onShowRoute,
+  onClose,
+}: StationCardProps) {
+  const details = [station.operator, distance !== null && `ca. ${formatDistance(distance)} entfernt`]
+    .filter(Boolean)
+    .join(' · ')
+  // Neueste Bestätigung eines Werkzeugs zeigt, wie aktuell die Angaben sind
+  const lastConfirmedAt = station.tools.map((tool) => tool.lastConfirmedAt).sort().at(-1)
+
+  return (
+    <Paper elevation={6} sx={{ width: '100%', maxWidth: { md: 400 }, p: 2, borderRadius: 4 }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="h6" component="h2" sx={{ lineHeight: 1.3 }}>
+            {station.name ?? 'Reparaturstation'}
+          </Typography>
+          {station.address && <Typography variant="body2">{station.address}</Typography>}
+          {details && (
+            <Typography variant="body2" color="text.secondary">
+              {details}
+            </Typography>
+          )}
+        </Box>
+        <IconButton aria-label="Schließen" onClick={onClose} sx={{ m: -1 }}>
+          <CloseIcon />
+        </IconButton>
+      </Box>
+
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
+        {station.tools.length > 0 ? (
+          station.tools.map((tool) => {
+            const chip = STATUS_CHIPS[tool.status]
+            return (
+              <Chip
+                key={tool.name}
+                label={tool.name + chip.suffix}
+                color={chip.color}
+                icon={chip.icon}
+                variant="outlined"
+                size="small"
+              />
+            )
+          })
+        ) : (
+          <Typography variant="body2" color="text.secondary">
+            Keine Angaben zur Ausstattung
+          </Typography>
+        )}
+      </Box>
+
+      {route && (
+        <Typography sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2, fontWeight: 600 }}>
+          <DirectionsBikeIcon color="info" />
+          {formatDistance(route.distance)} · {formatDuration(route.duration)} mit dem Rad
+        </Typography>
+      )}
+      {routeStatus === 'error' && (
+        <Alert severity="error" sx={{ mt: 2 }}>
+          Die Route konnte nicht berechnet werden. Versuch es noch einmal.
+        </Alert>
+      )}
+
+      {!route && (
+        <Button
+          variant="contained"
+          size="large"
+          fullWidth
+          startIcon={<DirectionsIcon />}
+          loading={routeStatus === 'loading'}
+          disabled={distance === null}
+          onClick={onShowRoute}
+          sx={{ mt: 2, minHeight: 48 }}
+        >
+          Route anzeigen
+        </Button>
+      )}
+
+      {(distance === null || lastConfirmedAt) && (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5 }}>
+          {distance === null && 'Für die Route wird dein Standort benötigt. '}
+          {lastConfirmedAt && `Zuletzt bestätigt: ${formatMonth(lastConfirmedAt)}`}
+        </Typography>
+      )}
+    </Paper>
+  )
+}
+
+function formatDistance(meters: number) {
+  if (meters < 1000) return `${Math.round(meters / 10) * 10} m`
+  return `${(meters / 1000).toLocaleString('de-AT', { maximumFractionDigits: 1 })} km`
+}
+
+function formatDuration(seconds: number) {
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  if (minutes < 60) return `${minutes} Min.`
+  return `${Math.floor(minutes / 60)} Std. ${minutes % 60} Min.`
+}
+
+// „März 2025“ – der Monat genügt, um zu zeigen, wie aktuell die Angaben sind
+function formatMonth(date: string) {
+  return new Date(date).toLocaleDateString('de-AT', { month: 'long', year: 'numeric' })
+}
+
+export default StationCard
