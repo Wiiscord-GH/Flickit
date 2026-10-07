@@ -12,7 +12,6 @@ function MapPage() {
         alignItems: 'center',
         justifyContent: 'center',
         p: 2,
-        // Dezentes Raster als Karten-Andeutung
         backgroundImage:
           'linear-gradient(var(--mui-palette-divider) 1px, transparent 1px), linear-gradient(90deg, var(--mui-palette-divider) 1px, transparent 1px)',
         backgroundSize: '32px 32px',

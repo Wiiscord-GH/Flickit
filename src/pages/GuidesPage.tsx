@@ -11,7 +11,6 @@ function GuidesPage() {
           Anleitungen
         </Typography>
       </Container>
-      {/* Hinweis mittig in der gesamten freien Fläche */}
       <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <EmptyState
           icon={<MenuBookOutlinedIcon />}
