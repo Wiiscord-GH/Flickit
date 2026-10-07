@@ -1,10 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Alert, Box, Button, Chip, CircularProgress, Fab } from '@mui/material'
 import type { SxProps, Theme } from '@mui/material'
+import FilterListIcon from '@mui/icons-material/FilterList'
 import LocationDisabledIcon from '@mui/icons-material/LocationDisabled'
 import LocationSearchingIcon from '@mui/icons-material/LocationSearching'
 import MyLocationIcon from '@mui/icons-material/MyLocation'
-import { latLng, latLngBounds, type LatLngTuple, type Map as LeafletMap } from 'leaflet'
+import {
+  latLng,
+  latLngBounds,
+  type LatLng,
+  type LatLngExpression,
+  type LatLngTuple,
+  type Map as LeafletMap,
+} from 'leaflet'
 // Leaflet braucht sein eigenes Stylesheet (Kacheln, Panes, Steuerelemente)
 import 'leaflet/dist/leaflet.css'
 import {
@@ -17,12 +26,14 @@ import {
   ZoomControl,
 } from 'react-leaflet'
 import StationCard, { type RouteStatus } from '../components/StationCard'
+import ToolFilterSheet from '../components/ToolFilterSheet'
 import useGeolocation from '../hooks/useGeolocation'
 import useStations from '../hooks/useStations'
 import { bottomNavSpace } from '../layouts/bottomNav'
 import { selectedStationIcon, stationIcon, userLocationIcon } from '../lib/mapIcons'
 import { fetchBikeRoute, type BikeRoute } from '../lib/routing'
 import type { Station } from '../lib/stations'
+import { hasWorkingTools, readToolFilter, toolFilterParams } from '../lib/toolFilter'
 
 // Startansicht, solange der Standort unbekannt ist: Dornbirn (FH Vorarlberg)
 const DEFAULT_CENTER: LatLngTuple = [47.4065, 9.7445]
@@ -33,29 +44,43 @@ const LOCATION_ZOOM = 15
 function MapPage() {
   const [map, setMap] = useState<LeafletMap | null>(null)
   const { location, error: locationError } = useGeolocation()
-  const { stations, status: stationsStatus, retry: retryStations } = useStations()
+  const { stations, tools, status: stationsStatus, retry: retryStations } = useStations()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [selected, setSelected] = useState<Station | null>(null)
   const [route, setRoute] = useState<BikeRoute | null>(null)
   const [routeStatus, setRouteStatus] = useState<RouteStatus>('idle')
   const [showLocationHint, setShowLocationHint] = useState(false)
+  const [filterOpen, setFilterOpen] = useState(false)
   const routeRequest = useRef<AbortController | null>(null)
   const bottomOverlay = useRef<HTMLDivElement>(null)
   const centeredOnUser = useRef(false)
 
-  // Sobald der Standort zum ersten Mal bekannt ist, einmal dorthin springen
-  useEffect(() => {
-    if (!map || !location || centeredOnUser.current) return
-    centeredOnUser.current = true
-    map.setView([location.lat, location.lng], LOCATION_ZOOM)
-  }, [map, location])
+  // Werkzeugfilter aus der URL (siehe lib/toolFilter.ts); ohne Filter passen alle Stationen
+  const toolIds = useMemo(() => readToolFilter(searchParams), [searchParams])
+  const visibleStations = useMemo(
+    () => stations.filter((station) => hasWorkingTools(station, toolIds)),
+    [stations, toolIds],
+  )
+  const filterNames = tools.filter((tool) => toolIds.includes(tool.id)).map((tool) => tool.name)
 
-  // Neue Route ganz zeigen, ohne dass sie unter der Stationskarte verschwindet
+  // Sobald Standort und Stationen da sind, einmal zum Standort springen – mit der
+  // nächsten passenden Station im Bild (wichtig, wenn man mit Filter aus einer
+  // Anleitung kommt und in der Nähe nichts passt)
   useEffect(() => {
-    if (!map || !route) return
-    map.fitBounds(latLngBounds(route.points), {
-      paddingTopLeft: [32, 80],
-      paddingBottomRight: [32, (bottomOverlay.current?.offsetHeight ?? 0) + 16],
-    })
+    if (!map || !location || centeredOnUser.current || stationsStatus === 'loading') return
+    centeredOnUser.current = true
+    const here = latLng(location.lat, location.lng)
+    const nearest = nearestStation(visibleStations, here)
+    if (nearest) {
+      fitMapTo(map, [here, [nearest.lat, nearest.lng]], bottomOverlay.current, LOCATION_ZOOM)
+    } else {
+      map.setView(here, LOCATION_ZOOM)
+    }
+  }, [map, location, stationsStatus, visibleStations])
+
+  // Neue Route ganz zeigen
+  useEffect(() => {
+    if (map && route) fitMapTo(map, route.points, bottomOverlay.current)
   }, [map, route])
 
   // Station auswählen (oder mit null die Auswahl aufheben); eine alte Route verschwindet
@@ -95,10 +120,29 @@ function MapPage() {
     }
   }
 
+  // Filter übernehmen (leere Liste = alle Stationen). „replace“, damit „Zurück“ nicht
+  // jede Filteränderung einzeln rückgängig macht, sondern die Karte verlässt.
+  function applyToolFilter(newToolIds: number[]) {
+    setFilterOpen(false)
+    setSearchParams(toolFilterParams(newToolIds), { replace: true })
+
+    // Liegt keine passende Station im Bild, die nächstgelegene mit ins Bild holen
+    if (!map) return
+    const view = map.getBounds()
+    const matches = stations.filter((station) => hasWorkingTools(station, newToolIds))
+    if (matches.some((station) => view.contains([station.lat, station.lng]))) return
+    const from = location ? latLng(location.lat, location.lng) : map.getCenter()
+    const nearest = nearestStation(matches, from)
+    if (nearest) {
+      fitMapTo(map, [from, [nearest.lat, nearest.lng]], bottomOverlay.current, map.getZoom())
+    }
+  }
+
   const distance =
     location && selected
       ? latLng(location.lat, location.lng).distanceTo([selected.lat, selected.lng])
       : null
+  const filterActive = toolIds.length > 0
 
   return (
     <Box sx={mapStyles}>
@@ -140,7 +184,7 @@ function MapPage() {
           </>
         )}
 
-        {stations.map((station) => {
+        {visibleStations.map((station) => {
           const isSelected = station.id === selected?.id
           return (
             <Marker
@@ -181,6 +225,22 @@ function MapPage() {
             Stationen konnten nicht geladen werden.
           </Alert>
         )}
+        {/* Kann z. B. über einen Link mit Filter passieren; im Filterblatt lässt sich
+            keine Auswahl ohne Treffer übernehmen */}
+        {stationsStatus === 'ready' && filterActive && visibleStations.length === 0 && (
+          <Alert
+            severity="info"
+            action={
+              <Button color="inherit" onClick={() => applyToolFilter([])} sx={{ minHeight: 48 }}>
+                Filter aufheben
+              </Button>
+            }
+          >
+            {filterNames.length === 1
+              ? `Noch keine Station mit funktionierendem Werkzeug „${filterNames[0]}“ bekannt.`
+              : 'Noch keine Station bekannt, an der alle gewählten Werkzeuge funktionieren.'}
+          </Alert>
+        )}
         {showLocationHint && !location && (
           <Alert
             severity={locationError ? 'warning' : 'info'}
@@ -208,11 +268,7 @@ function MapPage() {
         <Fab
           aria-label="Zu meinem Standort"
           onClick={goToMyLocation}
-          sx={{
-            bgcolor: 'background.paper',
-            color: location ? 'primary.main' : 'text.secondary',
-            '&:hover': { bgcolor: 'background.paper' },
-          }}
+          sx={[paperFab, !location && { color: 'text.secondary' }]}
         >
           {location ? (
             <MyLocationIcon />
@@ -222,6 +278,25 @@ function MapPage() {
             <LocationSearchingIcon />
           )}
         </Fab>
+        {/* Bei geöffneter Stationskarte ausgeblendet, damit genug Karte sichtbar bleibt */}
+        {!selected && (
+          <Fab
+            variant="extended"
+            color={filterActive ? 'primary' : 'default'}
+            disabled={stationsStatus !== 'ready'}
+            onClick={() => setFilterOpen(true)}
+            // Links unten bleibt Platz für den Quellenhinweis
+            sx={[{ maxWidth: 'calc(100% - 120px)' }, !filterActive && paperFab]}
+          >
+            <FilterListIcon sx={{ mr: 1 }} />
+            <Box
+              component="span"
+              sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            >
+              {filterActive ? filterNames.join(', ') || 'Filter aktiv' : 'Werkzeug filtern'}
+            </Box>
+          </Fab>
+        )}
         {selected && (
           <StationCard
             station={selected}
@@ -233,9 +308,46 @@ function MapPage() {
           />
         )}
       </Box>
+
+      <ToolFilterSheet
+        open={filterOpen}
+        tools={tools}
+        stations={stations}
+        selectedToolIds={toolIds}
+        onApply={applyToolFilter}
+        onClose={() => setFilterOpen(false)}
+      />
     </Box>
   )
 }
+
+// Nächstgelegene Station (Luftlinie)
+function nearestStation(stations: Station[], from: LatLng) {
+  const distance = (station: Station) => from.distanceTo([station.lat, station.lng])
+  return stations.toSorted((a, b) => distance(a) - distance(b))[0]
+}
+
+// Kartenausschnitt so wählen, dass alle Punkte sichtbar sind und nicht unter den
+// Bedienelementen unten (Buttons, Stationskarte) verschwinden
+function fitMapTo(
+  map: LeafletMap,
+  points: LatLngExpression[],
+  bottomOverlay: HTMLElement | null,
+  maxZoom?: number,
+) {
+  map.fitBounds(latLngBounds(points), {
+    paddingTopLeft: [32, 80],
+    paddingBottomRight: [32, (bottomOverlay?.offsetHeight ?? 0) + 16],
+    maxZoom,
+  })
+}
+
+// Runder Kartenbutton im Papier-Look (Standort, inaktiver Filter)
+const paperFab = {
+  bgcolor: 'background.paper',
+  color: 'primary.main',
+  '&:hover': { bgcolor: 'background.paper' },
+} as const
 
 // Ebene über der Karte; nur die Inhalte fangen Klicks ab, dazwischen bleibt die
 // Karte bedienbar
@@ -256,15 +368,17 @@ const mapStyles: SxProps<Theme> = (theme) => ({
   flex: 1,
   position: 'relative',
   '& .leaflet-container': { bgcolor: 'background.default', fontFamily: 'inherit' },
-  // Steuerelemente unten über der schwebenden Tab-Leiste halten (nur mobil)
-  '& .leaflet-bottom': { bottom: bottomNavSpace },
   // Auf dem Handy wird mit zwei Fingern gezoomt
   '& .leaflet-control-zoom': { display: { xs: 'none', md: 'block' } },
   '& .leaflet-bar a': { bgcolor: 'background.paper', color: 'text.primary', borderColor: 'divider' },
   '& .leaflet-bar a:hover, & .leaflet-bar a:focus': { bgcolor: 'background.default' },
+  // Quellenhinweis ganz unten links. Auf dem Handy so klein, dass er in den Spalt
+  // unter der schwebenden Tab-Leiste passt (12 px) und sichtbar bleibt.
   '& .leaflet-container .leaflet-control-attribution': {
     bgcolor: 'rgba(var(--mui-palette-background-paperChannel) / 0.8)',
     color: 'text.secondary',
+    fontSize: { xs: 10, md: 12 },
+    lineHeight: { xs: '12px', md: 1.4 },
     '& a': { color: 'inherit' },
   },
 

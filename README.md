@@ -149,10 +149,11 @@ export SUPABASE_DB_PASSWORD='dein-db-passwort'
 src/
 ├── components/
 │   ├── EmptyState.tsx      # Hinweis für Bereiche ohne Inhalt
-│   └── StationCard.tsx     # Details zur ausgewählten Station auf der Karte
+│   ├── StationCard.tsx     # Details zur ausgewählten Station auf der Karte
+│   └── ToolFilterSheet.tsx # Werkzeugauswahl für die Karte („Welches Werkzeug brauchst du?“)
 ├── hooks/
 │   ├── useGeolocation.ts   # Standort des Geräts (wird nicht gespeichert)
-│   └── useStations.ts      # Lädt die Reparaturstationen aus Supabase
+│   └── useStations.ts      # Lädt Reparaturstationen und Werkzeugkatalog aus Supabase
 ├── layouts/
 │   ├── RootLayout.tsx      # Grundgerüst: Tab-Leiste unten (mobil) bzw. Seitenleiste (Desktop)
 │   └── bottomNav.ts        # Maße der Tab-Leiste, Abstand für scrollbare Seiten
@@ -166,6 +167,7 @@ src/
 │   ├── database.types.ts   # Generierte DB-Typen (npm run db:types)
 │   ├── stations.ts         # Abfrage der Stationen samt Werkzeugstatus
 │   ├── routing.ts          # Fahrradrouten (OSRM)
+│   ├── toolFilter.ts       # Werkzeugfilter in der URL (/?werkzeug=1), Link auf die gefilterte Karte
 │   └── mapIcons.ts         # Marker-Symbole für die Karte
 ├── router.tsx              # Routen-Definition
 ├── theme.ts                # MUI-Theme

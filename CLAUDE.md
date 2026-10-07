@@ -9,7 +9,7 @@ conventions, gotchas and new tables/routes here.
 "Fahrradreparaturstationen-Community") – university team project (FHV, course
 "Projektbasierter Einstieg ins Software Engineering", Team A). Stack: React 19 + TypeScript
 + Vite 8, MUI 9 (light/dark follows the OS), React Router 8, Supabase (cloud, no local Docker).
-Early stage: app shell with two tabs – **Karte** (Leaflet map with the repair stations from Supabase, user location and bike routes) and **Anleitungen** (placeholder). Tables: `stations`, `tools`, `station_tools`.
+Early stage: app shell with two tabs – **Karte** (Leaflet map with the repair stations from Supabase, tool filter, user location and bike routes) and **Anleitungen** (placeholder). Tables: `stations`, `tools`, `station_tools`.
 
 Setup and DB workflow for humans: [README.md](README.md).
 
@@ -103,11 +103,11 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 - [src/router.tsx](src/router.tsx) – all pages are children of `RootLayout`; add new routes above the `*` route. `/` = `MapPage`, `/anleitungen` = `GuidesPage`
 - [src/layouts/RootLayout.tsx](src/layouts/RootLayout.tsx) – app navigation from the `navItems` array: **floating, pill-shaped bottom tab bar on mobile** (translucent with blur), permanent side drawer from `md` up. No global AppBar – each page renders its own header. `main` is a flex column, so a page can fill the screen with `flex: 1` (as the map does). `main` has **no bottom padding** – content runs behind the floating tab bar; scrollable pages must reserve space themselves with `bottomNavSpace` from [src/layouts/bottomNav.ts](src/layouts/bottomNav.ts) (`pb`/`mb`).
 - [src/pages/](src/pages/) – one file per page. Page headers/text use `<Container maxWidth="md" sx={{ mx: 0, px: { md: 4 } }}>` – left-aligned next to the desktop drawer. Empty states are centred in the whole remaining area (`flex: 1` box), not inside the container.
-- [src/components/](src/components/) – shared components (`EmptyState`, `StationCard`)
-- [src/hooks/](src/hooks/) – `useGeolocation` (browser location, never stored), `useStations` (loads all stations once from Supabase)
+- [src/components/](src/components/) – shared components (`EmptyState`, `StationCard`, `ToolFilterSheet`)
+- [src/hooks/](src/hooks/) – `useGeolocation` (browser location, never stored), `useStations` (loads all stations and the tool catalogue once from Supabase)
 - [src/theme.ts](src/theme.ts) – MUI theme: light/dark follows the OS (`colorSchemes` + `cssVariables`), primary green, radius 12. Use theme tokens (`primary.main`, `action.selected`, `var(--mui-palette-…)`) instead of hard-coded colours.
 - [src/lib/supabaseClient.ts](src/lib/supabaseClient.ts) – typed `supabase` client
-- [src/lib/stations.ts](src/lib/stations.ts), [src/lib/routing.ts](src/lib/routing.ts), [src/lib/mapIcons.ts](src/lib/mapIcons.ts) – station query (Supabase), bike routing, marker icons (see *Map* below)
+- [src/lib/stations.ts](src/lib/stations.ts), [src/lib/routing.ts](src/lib/routing.ts), [src/lib/mapIcons.ts](src/lib/mapIcons.ts), [src/lib/toolFilter.ts](src/lib/toolFilter.ts) – station/tool queries (Supabase), bike routing, marker icons, tool filter (see *Map* below)
 - [src/lib/database.types.ts](src/lib/database.types.ts) – **generated** by `db:types`, never edit by hand
 - [supabase/migrations/](supabase/migrations/) – the source of truth for the schema
 
@@ -126,8 +126,11 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 - External services, both free without a key but only meant for light use (replace before real operation):
   - Routes: FOSSGIS OSRM bike profile (`routing.openstreetmap.de/routed-bike`), drawn in the map. There is deliberately no hand-off to a navigation app (removed on request). The route is calculated once from the location at the time of the tap and does **not** follow the user while riding (decided to keep it that way).
   - Tiles: `tile.openstreetmap.org`; the attribution "© OpenStreetMap" must stay visible (ODbL, also covers the imported station data). The optional "Leaflet" prefix is switched off (`prefix={false}`) on request.
+- **Tool filter** (MVP steps 1–2): the selection lives in the URL, `/?werkzeug=<tool id>` (repeatable, ids from `tools`). A station matches only if **all** selected tools have status `vorhanden`; defect, missing and unknown don't count. Any page can link to the filtered map with `mapLinkForTools([toolId])` from `lib/toolFilter.ts` – planned for a button in the repair guides (`component={Link} to={mapLinkForTools([tool.id])}`). Filter changes use `replace`, so "back" leaves the map instead of undoing each change.
+- `ToolFilterSheet` is a bottom drawer ("Welches Werkzeug brauchst du?") with a station count per tool; "N Stationen anzeigen" applies it and is disabled at 0 matches. A link can still lead to 0 matches → the map shows a notice with "Filter aufheben". The filter button is hidden while a `StationCard` is open (not enough space on phones).
+- Camera: the first view (once location **and** stations are loaded) shows the user plus the nearest matching station, max. zoom 15. Applying a filter with no match in view zooms out to the nearest match.
 - Leaflet renders its own HTML, so it is styled with class names (`station-marker`, `user-location`, `route-line`, …) in `mapStyles` in `MapPage`, using `var(--mui-palette-…)`. Markers are `divIcon`s (Leaflet's default marker images break in the Vite build). Dark mode darkens the tiles with a CSS filter.
-- `MapPage` is full-bleed without a header; overlays (notices top, location button + `StationCard` bottom) sit above the map with `zIndex: 1` (the map container has `zIndex: 0`, so Leaflet's own z-indexes stay inside it). Leaflet's bottom controls are lifted above the tab bar with `bottomNavSpace`.
+- `MapPage` is full-bleed without a header; overlays (notices top, location button + `StationCard` bottom) sit above the map with `zIndex: 1` (the map container has `zIndex: 0`, so Leaflet's own z-indexes stay inside it). The attribution sits at the very bottom left; on phones it is 10 px text / 12 px high so it fits into the 12 px gap below the floating tab bar (don't make it bigger, it must stay visible).
 - Geolocation only works on **HTTPS or localhost**. On a phone over `vite --host` (plain http) the location stays unavailable.
 - Firefox logs "MouseEvent.mozPressure / mozInputSource sollte nicht mehr verwendet werden" on map clicks. It comes from Leaflet 1.9.4 itself (it copies every click event with `extend({}, e)` for its `preclick` event), is harmless and can't be fixed in our code. Only Leaflet 2 changes this, and react-leaflet 5 doesn't support it yet.
 

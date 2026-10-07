@@ -3,8 +3,13 @@ import { supabase } from './supabaseClient'
 
 export type ToolStatus = Database['public']['Enums']['tool_status']
 
-type StationTool = {
+// Eintrag aus dem Werkzeugkatalog (Tabelle tools)
+export type Tool = {
+  id: number
   name: string
+}
+
+type StationTool = Tool & {
   status: ToolStatus
   lastConfirmedAt: string
 }
@@ -25,7 +30,9 @@ export type Station = {
 export async function fetchStations() {
   const { data, error } = await supabase
     .from('stations')
-    .select('id, name, lat, lng, address, operator, station_tools (status, last_confirmed_at, tools (name))')
+    .select(
+      'id, name, lat, lng, address, operator, station_tools (tool_id, status, last_confirmed_at, tools (name))',
+    )
     .order('tool_id', { referencedTable: 'station_tools' })
   if (error) throw error
 
@@ -33,10 +40,18 @@ export async function fetchStations() {
     ({ station_tools, ...station }): Station => ({
       ...station,
       tools: station_tools.map((entry) => ({
+        id: entry.tool_id,
         name: entry.tools.name,
         status: entry.status,
         lastConfirmedAt: entry.last_confirmed_at,
       })),
     }),
   )
+}
+
+// Werkzeugkatalog in Anzeigereihenfolge (für den Filter)
+export async function fetchTools(): Promise<Tool[]> {
+  const { data, error } = await supabase.from('tools').select('id, name').order('id')
+  if (error) throw error
+  return data
 }

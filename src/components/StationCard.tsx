@@ -70,7 +70,7 @@ function StationCard({
             const chip = STATUS_CHIPS[tool.status]
             return (
               <Chip
-                key={tool.name}
+                key={tool.id}
                 label={tool.name + chip.suffix}
                 color={chip.color}
                 icon={chip.icon}

@@ -1,21 +1,24 @@
 import { useEffect, useState } from 'react'
-import { fetchStations, type Station } from '../lib/stations'
+import { fetchStations, fetchTools, type Station, type Tool } from '../lib/stations'
 
 type StationsStatus = 'loading' | 'ready' | 'error'
 
-// Lädt alle Reparaturstationen einmal beim Öffnen der Karte
+// Lädt alle Reparaturstationen und den Werkzeugkatalog (für den Filter) einmal beim
+// Öffnen der Karte
 function useStations() {
   const [stations, setStations] = useState<Station[]>([])
+  const [tools, setTools] = useState<Tool[]>([])
   const [status, setStatus] = useState<StationsStatus>('loading')
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     // Antwort verwerfen, wenn die Seite inzwischen verlassen wurde
     let ignore = false
-    fetchStations()
-      .then((result) => {
+    Promise.all([fetchStations(), fetchTools()])
+      .then(([stationResult, toolResult]) => {
         if (ignore) return
-        setStations(result)
+        setStations(stationResult)
+        setTools(toolResult)
         setStatus('ready')
       })
       .catch(() => {
@@ -31,7 +34,7 @@ function useStations() {
     setAttempt((count) => count + 1)
   }
 
-  return { stations, status, retry }
+  return { stations, tools, status, retry }
 }
 
 export default useStations
