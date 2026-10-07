@@ -143,10 +143,13 @@ export SUPABASE_DB_PASSWORD='dein-db-passwort'
 
 ```
 src/
+├── components/
+│   └── EmptyState.tsx      # Hinweis für Bereiche ohne Inhalt
 ├── layouts/
-│   └── RootLayout.tsx      # Grundgerüst (AppBar + Inhalt) für alle Seiten
+│   └── RootLayout.tsx      # Grundgerüst: Tab-Leiste unten (mobil) bzw. Seitenleiste (Desktop)
 ├── pages/
-│   ├── HomePage.tsx        # Startseite (/)
+│   ├── MapPage.tsx         # Kartenansicht (/)
+│   ├── GuidesPage.tsx      # Anleitungen (/anleitungen)
 │   ├── NotFoundPage.tsx    # 404-Seite
 │   └── ErrorPage.tsx       # Fehlerseite bei unerwarteten Fehlern
 ├── lib/
