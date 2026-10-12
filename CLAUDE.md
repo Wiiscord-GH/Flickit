@@ -9,7 +9,7 @@ conventions, gotchas and new tables/routes here.
 "Fahrradreparaturstationen-Community") – university team project (FHV, course
 "Projektbasierter Einstieg ins Software Engineering", Team A). Stack: React 19 + TypeScript
 + Vite 8, MUI 9 (light/dark follows the OS), React Router 8, Supabase (cloud, no local Docker).
-Early stage: app shell with two tabs – **Karte** (Leaflet map with the repair stations from Supabase, tool filter, user location and bike routes) and **Anleitungen** (placeholder). Tables: `stations`, `tools`, `station_tools`.
+Early stage: app shell with two tabs – **Karte** (Leaflet map with the repair stations from Supabase, tool filter, user location and bike routes) and **Anleitungen** (menu to narrow down the problem → step-by-step repair guides, see *Repair guides*). Tables: `stations`, `tools`, `station_tools`, `guides`, `guide_steps`, `guide_tools`, `guide_menu`.
 
 Setup and DB workflow for humans: [README.md](README.md).
 
@@ -73,15 +73,25 @@ Implemented (details under *Current schema*):
 - `stations` – name, lat/lng, address, operator
 - `tools` – catalogue: Pumpe, Ventiladapter, Reifenheber, Inbus, Torx T25, Konusschlüssel 8/10 + 9/11, Steuersatz-/Pedalschlüssel, Schraubenzieher (based on ÖAMTC station equipment)
 - `station_tools` – station × tool, status (vorhanden/fehlt/defekt), last_confirmed_at. Availability lives here, not on the tool.
+- `guides`, `guide_steps`, `guide_tools`, `guide_menu` – repair guides, see *Repair guides*
 
-Planned, **not implemented yet** (discuss with the team before migrating):
+Planned, **not implemented yet**:
 - `reports` – station, tool, kind, status (offen/erledigt), created_at; anonymous insert allowed
-- later: `defects`, `repair_guides` (steps, required tools)
 - Route, user location and bike are not stored.
+
+### Repair guides (Anleitungen)
+
+Covers user stories 1.1–1.3 and is the bridge for Annett (she doesn't know which tool she needs).
+- **Menu** to narrow down the problem: a tree with any number of levels (`guide_menu.parent_id`), e.g. „Reifen & Schlauch“ → „Reifen ist platt“ → guide. An entry either has children or opens a guide (`guide_id`); several entries may open the same guide. Problems are phrased in everyday language.
+- **Guide page:** „Das brauchst du“ at the top – tools at the station (`guide_tools`, as chips) + button „Passende Stationen finden“ (`mapLinkForTools`, hidden if no tool is needed) and material to bring along (`guides.materials`, plain text because the map can't filter for it) – then the steps as a plain numbered **list** (no step-by-step mode).
+- **No bike types** (decided): no selector, no per-type variants. Guides are written so they work for all common bikes, e.g. the wheel never has to be removed (hard with hub gears or an e-bike motor).
+- A tool that is only *sometimes* needed (e.g. Ventiladapter, Inbus for some pedals) is only mentioned in a step's text and **not** added to `guide_tools`, otherwise the map filter is stricter than necessary for everyone.
+- Text only for now, no images. Content comes through migrations (`seed_guides`), linked by title, not by id.
+- With today's station data most tools are unknown, so e.g. „Schlauch flicken“ (Pumpe + Reifenheber) leads to a map with 0 matches and the „Filter aufheben“ notice. That's a data problem (solved by reports/confirmations), not a UI bug.
 
 ### Open points
 
-- The primary persona (Annett) isn't served by the chosen vision, which focuses on Alex. A possible bridge: an "Ich weiß nicht, welches Werkzeug" path that leads to repair guides.
+- The primary persona (Annett) isn't served by the chosen vision, which focuses on Alex. The bridge is the Anleitungen tab (problem → guide → map filtered on the needed tools, see *Repair guides*).
 - Crowdsourced data can't *guarantee* equipment, so show status age and confirmations instead.
 - Anonymous reports can be abused. Needs mitigation: rate limits, a "gemeldet" status, confirmation by other users, admin review.
 - Which valve types/adapters should the catalogue track? Road bikes usually have Presta/Sclaverand valves, others Schrader or Dunlop.
@@ -100,14 +110,14 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 
 ## Structure
 
-- [src/router.tsx](src/router.tsx) – all pages are children of `RootLayout`; add new routes above the `*` route. `/` = `MapPage`, `/anleitungen` = `GuidesPage`
+- [src/router.tsx](src/router.tsx) – all pages are children of `RootLayout`; add new routes above the `*` route. `/` = `MapPage`, `/anleitungen` = `GuidesPage` (top menu level), `/anleitungen/thema/:entryId` = `GuidesPage` (entries below a menu entry), `/anleitungen/:guideId` = `GuidePage`
 - [src/layouts/RootLayout.tsx](src/layouts/RootLayout.tsx) – app navigation from the `navItems` array: **floating, pill-shaped bottom tab bar on mobile** (translucent with blur), permanent side drawer from `md` up. No global AppBar – each page renders its own header. `main` is a flex column, so a page can fill the screen with `flex: 1` (as the map does). `main` has **no bottom padding** – content runs behind the floating tab bar; scrollable pages must reserve space themselves with `bottomNavSpace` from [src/layouts/bottomNav.ts](src/layouts/bottomNav.ts) (`pb`/`mb`).
-- [src/pages/](src/pages/) – one file per page. Page headers/text use `<Container maxWidth="md" sx={{ mx: 0, px: { md: 4 } }}>` – left-aligned next to the desktop drawer. Empty states are centred in the whole remaining area (`flex: 1` box), not inside the container.
-- [src/components/](src/components/) – shared components (`EmptyState`, `StationCard`, `ToolFilterSheet`)
-- [src/hooks/](src/hooks/) – `useGeolocation` (browser location, never stored), `useStations` (loads all stations and the tool catalogue once from Supabase)
+- [src/pages/](src/pages/) – one file per page. Page headers/text use `<Container maxWidth="md" sx={{ mx: 0, px: { md: 4 } }}>` – left-aligned next to the desktop drawer. Empty states are centred in the whole remaining area (`flex: 1` box), not inside the container. Pages with a title use `PageHeader` (with `backTo` it shows a back arrow that works like the browser's back button and falls back to `backTo` when the page was opened directly).
+- [src/components/](src/components/) – shared components (`EmptyState`, `PageHeader`, `StationCard`, `ToolFilterSheet`)
+- [src/hooks/](src/hooks/) – `useGeolocation` (browser location, never stored), `useStations` (loads all stations and the tool catalogue once from Supabase), `useGuideMenu` (loads the whole guide menu once and keeps it in a module variable, so browsing levels and „back“ need no loading), `useGuide` (one guide with steps and tools)
 - [src/theme.ts](src/theme.ts) – MUI theme: light/dark follows the OS (`colorSchemes` + `cssVariables`), primary green, radius 12. Use theme tokens (`primary.main`, `action.selected`, `var(--mui-palette-…)`) instead of hard-coded colours.
 - [src/lib/supabaseClient.ts](src/lib/supabaseClient.ts) – typed `supabase` client
-- [src/lib/stations.ts](src/lib/stations.ts), [src/lib/routing.ts](src/lib/routing.ts), [src/lib/mapIcons.ts](src/lib/mapIcons.ts), [src/lib/toolFilter.ts](src/lib/toolFilter.ts) – station/tool queries (Supabase), bike routing, marker icons, tool filter (see *Map* below)
+- [src/lib/stations.ts](src/lib/stations.ts), [src/lib/routing.ts](src/lib/routing.ts), [src/lib/mapIcons.ts](src/lib/mapIcons.ts), [src/lib/toolFilter.ts](src/lib/toolFilter.ts), [src/lib/guides.ts](src/lib/guides.ts) – station/tool queries (Supabase), bike routing, marker icons, tool filter (see *Map* below), guide/menu queries
 - [src/lib/database.types.ts](src/lib/database.types.ts) – **generated** by `db:types`, never edit by hand
 - [supabase/migrations/](supabase/migrations/) – the source of truth for the schema
 
@@ -126,7 +136,7 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 - External services, both free without a key but only meant for light use (replace before real operation):
   - Routes: FOSSGIS OSRM bike profile (`routing.openstreetmap.de/routed-bike`), drawn in the map. There is deliberately no hand-off to a navigation app (removed on request). The route is calculated once from the location at the time of the tap and does **not** follow the user while riding (decided to keep it that way).
   - Tiles: `tile.openstreetmap.org`; the attribution "© OpenStreetMap" must stay visible (ODbL, also covers the imported station data). The optional "Leaflet" prefix is switched off (`prefix={false}`) on request.
-- **Tool filter** (MVP steps 1–2): the selection lives in the URL, `/?werkzeug=<tool id>` (repeatable, ids from `tools`). A station matches only if **all** selected tools have status `vorhanden`; defect, missing and unknown don't count. Any page can link to the filtered map with `mapLinkForTools([toolId])` from `lib/toolFilter.ts` – planned for a button in the repair guides (`component={Link} to={mapLinkForTools([tool.id])}`). Filter changes use `replace`, so "back" leaves the map instead of undoing each change.
+- **Tool filter** (MVP steps 1–2): the selection lives in the URL, `/?werkzeug=<tool id>` (repeatable, ids from `tools`). A station matches only if **all** selected tools have status `vorhanden`; defect, missing and unknown don't count. Any page can link to the filtered map with `mapLinkForTools([toolId])` from `lib/toolFilter.ts` – used by the button in `GuidePage`. Filter changes use `replace`, so "back" leaves the map instead of undoing each change.
 - `ToolFilterSheet` is a bottom drawer ("Welches Werkzeug brauchst du?") with a station count per tool; "N Stationen anzeigen" applies it and is disabled at 0 matches. A link can still lead to 0 matches → the map shows a notice with "Filter aufheben". The filter button is hidden while a `StationCard` is open (not enough space on phones).
 - Camera: the first view (once location **and** stations are loaded) shows the user plus the nearest matching station, max. zoom 15. Applying a filter with no match in view zooms out to the nearest match.
 - Leaflet renders its own HTML, so it is styled with class names (`station-marker`, `user-location`, `route-line`, …) in `mapStyles` in `MapPage`, using `var(--mui-palette-…)`. Markers are `divIcon`s (Leaflet's default marker images break in the Vite build). Dark mode darkens the tiles with a CSS filter.
@@ -152,4 +162,8 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 - `public.stations` – `id` (bigint identity), `name` (nullable, most stations have none → UI shows "Reparaturstation"), `lat`/`lng` (double precision), `address`, `operator`, `osm_id` (unique, origin of imported rows), timestamps (`updated_at` via `set_updated_at()`).
 - `public.tools` – catalogue (`id`, unique `name`); the id order is the display order.
 - `public.station_tools` – PK (`station_id`, `tool_id`), `status` (enum `tool_status`: vorhanden/fehlt/defekt), `last_confirmed_at`. Cascade delete with the station. No row = status unknown.
-- `stations`, `tools`, `station_tools`: `anon` and `authenticated` may only **read** (select policies + grants). There are no write policies yet; data only comes through migrations.
+- `public.guides` – `id`, `title` (unique, used to link seed data), `materials` (text[], to bring along).
+- `public.guide_steps` – `guide_id` (cascade), `position` (unique per guide), `title`, `body`.
+- `public.guide_tools` – PK (`guide_id`, `tool_id`), cascade delete with the guide.
+- `public.guide_menu` – `parent_id` (self reference, null = top level, cascade), `title`, `guide_id` (nullable), `position` (order within a level).
+- `stations`, `tools`, `station_tools`, `guides`, `guide_steps`, `guide_tools`, `guide_menu`: `anon` and `authenticated` may only **read** (select policies + grants). There are no write policies yet; data only comes through migrations.

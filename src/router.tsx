@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import RootLayout from './layouts/RootLayout'
 import ErrorPage from './pages/ErrorPage'
+import GuidePage from './pages/GuidePage'
 import GuidesPage from './pages/GuidesPage'
 import MapPage from './pages/MapPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -13,6 +14,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <MapPage /> },
       { path: 'anleitungen', element: <GuidesPage /> },
+      { path: 'anleitungen/thema/:entryId', element: <GuidesPage /> },
+      { path: 'anleitungen/:guideId', element: <GuidePage /> },
       // Neue Seiten hier eintragen, z. B.:
       // { path: 'beispiel', element: <BeispielPage /> },
       { path: '*', element: <NotFoundPage /> },

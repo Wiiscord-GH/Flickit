@@ -39,6 +39,125 @@ export type Database = {
   }
   public: {
     Tables: {
+      guide_menu: {
+        Row: {
+          guide_id: number | null
+          id: number
+          parent_id: number | null
+          position: number
+          title: string
+        }
+        Insert: {
+          guide_id?: number | null
+          id?: never
+          parent_id?: number | null
+          position?: number
+          title: string
+        }
+        Update: {
+          guide_id?: number | null
+          id?: never
+          parent_id?: number | null
+          position?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guide_menu_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "guides"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guide_menu_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "guide_menu"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guide_steps: {
+        Row: {
+          body: string
+          guide_id: number
+          id: number
+          position: number
+          title: string
+        }
+        Insert: {
+          body: string
+          guide_id: number
+          id?: never
+          position: number
+          title: string
+        }
+        Update: {
+          body?: string
+          guide_id?: number
+          id?: never
+          position?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guide_steps_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "guides"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guide_tools: {
+        Row: {
+          guide_id: number
+          tool_id: number
+        }
+        Insert: {
+          guide_id: number
+          tool_id: number
+        }
+        Update: {
+          guide_id?: number
+          tool_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guide_tools_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "guides"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guide_tools_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "tools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guides: {
+        Row: {
+          id: number
+          materials: string[]
+          title: string
+        }
+        Insert: {
+          id?: never
+          materials?: string[]
+          title: string
+        }
+        Update: {
+          id?: never
+          materials?: string[]
+          title?: string
+        }
+        Relationships: []
+      }
       station_tools: {
         Row: {
           last_confirmed_at: string
