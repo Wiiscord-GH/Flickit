@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useSearchParams } from 'react-router'
 import { Alert, Box, Button, Chip, CircularProgress, Fab } from '@mui/material'
 import type { SxProps, Theme } from '@mui/material'
@@ -6,6 +7,7 @@ import FilterListIcon from '@mui/icons-material/FilterList'
 import LocationDisabledIcon from '@mui/icons-material/LocationDisabled'
 import LocationSearchingIcon from '@mui/icons-material/LocationSearching'
 import MyLocationIcon from '@mui/icons-material/MyLocation'
+import NearMeIcon from '@mui/icons-material/NearMe'
 import {
   latLng,
   latLngBounds,
@@ -118,6 +120,20 @@ function MapPage() {
     } else {
       setShowLocationHint(true)
     }
+  }
+
+  // Nächstgelegene Station, die zum aktiven Filter passt, auswählen und zusammen mit
+  // dem Standort zeigen. Ohne Standort wird ab der Kartenmitte gesucht und der
+  // Standort-Hinweis eingeblendet.
+  function showNearestStation() {
+    if (!map) return
+    if (!location) setShowLocationHint(true)
+    const from = location ? latLng(location.lat, location.lng) : map.getCenter()
+    const nearest = nearestStation(visibleStations, from)
+    if (!nearest) return
+    // Stationskarte sofort rendern, damit beim Einpassen ihre Höhe schon feststeht
+    flushSync(() => selectStation(nearest))
+    fitMapTo(map, [from, [nearest.lat, nearest.lng]], bottomOverlay.current, LOCATION_ZOOM)
   }
 
   // Filter übernehmen (leere Liste = alle Stationen). „replace“, damit „Zurück“ nicht
@@ -278,24 +294,37 @@ function MapPage() {
             <LocationSearchingIcon />
           )}
         </Fab>
-        {/* Bei geöffneter Stationskarte ausgeblendet, damit genug Karte sichtbar bleibt */}
+        {/* Bei geöffneter Stationskarte ausgeblendet, damit genug Karte sichtbar bleibt.
+            Untereinander statt nebeneinander: auf 360 px breiten Handys passen die
+            beiden Buttons nicht in eine Zeile. */}
         {!selected && (
-          <Fab
-            variant="extended"
-            color={filterActive ? 'primary' : 'default'}
-            disabled={stationsStatus !== 'ready'}
-            onClick={() => setFilterOpen(true)}
-            // Links unten bleibt Platz für den Quellenhinweis
-            sx={[{ maxWidth: 'calc(100% - 120px)' }, !filterActive && paperFab]}
-          >
-            <FilterListIcon sx={{ mr: 1 }} />
-            <Box
-              component="span"
-              sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          <>
+            <Fab
+              variant="extended"
+              disabled={stationsStatus !== 'ready' || visibleStations.length === 0}
+              onClick={showNearestStation}
+              sx={paperFab}
             >
-              {filterActive ? filterNames.join(', ') || 'Filter aktiv' : 'Werkzeug filtern'}
-            </Box>
-          </Fab>
+              <NearMeIcon sx={{ mr: 1 }} />
+              Nächste Station
+            </Fab>
+            <Fab
+              variant="extended"
+              color={filterActive ? 'primary' : 'default'}
+              disabled={stationsStatus !== 'ready'}
+              onClick={() => setFilterOpen(true)}
+              // Links unten bleibt Platz für den Quellenhinweis
+              sx={[{ maxWidth: 'calc(100% - 120px)' }, !filterActive && paperFab]}
+            >
+              <FilterListIcon sx={{ mr: 1 }} />
+              <Box
+                component="span"
+                sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                {filterActive ? filterNames.join(', ') || 'Filter aktiv' : 'Werkzeug filtern'}
+              </Box>
+            </Fab>
+          </>
         )}
         {selected && (
           <StationCard
@@ -342,7 +371,7 @@ function fitMapTo(
   })
 }
 
-// Runder Kartenbutton im Papier-Look (Standort, inaktiver Filter)
+// Kartenbutton im Papier-Look (Standort, nächste Station, inaktiver Filter)
 const paperFab = {
   bgcolor: 'background.paper',
   color: 'primary.main',
