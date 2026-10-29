@@ -11,7 +11,7 @@ conventions, gotchas and new tables/routes here.
 + Vite 8, MUI 9 (light/dark follows the OS), React Router 8, Supabase (cloud, no local Docker).
 Early stage: app shell with two tabs – **Karte** (Leaflet map with the repair stations from Supabase, tool filter, user location, bike routes and problem reports) and **Anleitungen** (menu to narrow down the problem → step-by-step repair guides, see *Repair guides*). Optional login (account entry in the navigation, see *Accounts*); admins and superadmins get the pages „Meldungen“ (see *Reports*) and „Station anlegen“ (see *Adding stations*), superadmins a page „Konto anlegen“ (see *Accounts*). Tables: `stations`, `tools`, `station_tools`, `guides`, `guide_steps`, `guide_tools`, `guide_menu`, `profiles`, `reports`.
 
-Setup and DB workflow for humans: [README.md](README.md).
+[README.md](README.md) only has the background and a short install guide for humans; the DB workflow lives under *Commands* and *Database rules* below.
 
 ### Working rules from the course
 
