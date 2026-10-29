@@ -442,6 +442,10 @@ const mapStyles: SxProps<Theme> = (theme) => ({
   },
   '& .station-marker svg': { width: '55%', fill: 'var(--mui-palette-primary-contrastText)' },
   '& .station-marker.selected span': { width: 46, height: 46, bgcolor: 'primary.dark' },
+  // Station verfügbar, aber ein Werkzeug fehlt oder ist defekt
+  '& .station-marker.limited span': { bgcolor: 'warning.main' },
+  '& .station-marker.limited.selected span': { bgcolor: 'warning.dark' },
+  '& .station-marker.limited svg': { fill: 'var(--mui-palette-warning-contrastText)' },
   // Station nicht verfügbar
   '& .station-marker.unavailable span': { bgcolor: 'error.main' },
   '& .station-marker.unavailable.selected span': { bgcolor: 'error.dark' },

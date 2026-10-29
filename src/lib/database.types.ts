@@ -239,19 +239,16 @@ export type Database = {
       }
       station_tools: {
         Row: {
-          last_confirmed_at: string
           station_id: number
           status: Database["public"]["Enums"]["tool_status"]
           tool_id: number
         }
         Insert: {
-          last_confirmed_at?: string
           station_id: number
           status?: Database["public"]["Enums"]["tool_status"]
           tool_id: number
         }
         Update: {
-          last_confirmed_at?: string
           station_id?: number
           status?: Database["public"]["Enums"]["tool_status"]
           tool_id?: number
@@ -335,7 +332,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      resolve_problem: {
+        Args: { target_station_id: number; target_tool_id?: number }
+        Returns: undefined
+      }
     }
     Enums: {
       report_kind:

@@ -130,6 +130,18 @@ export SUPABASE_DB_PASSWORD='dein-db-passwort'
 > Migration anlegen. Schema-Änderungen auch nicht direkt im Dashboard machen,
 > sonst laufen Cloud und `supabase/migrations/` auseinander.
 
+## Edge Functions
+
+Code, der den geheimen Supabase-Schlüssel braucht (z. B. Konten anlegen), läuft als
+Edge Function auf Supabase, nicht im Browser. Die Functions liegen in
+`supabase/functions/<name>/index.ts`. Nach einer Änderung neu deployen:
+
+```bash
+npx supabase functions deploy create-user --use-api
+```
+
+`--use-api` baut die Function auf dem Server, Docker ist nicht nötig.
+
 ## Scripts
 
 | Befehl                         | Beschreibung                                         |
@@ -175,6 +187,8 @@ src/
 └── vite-env.d.ts           # Typen für Umgebungsvariablen
 supabase/
 ├── config.toml             # CLI-Konfiguration
+├── functions/
+│   └── create-user/        # Edge Function: neues Konto anlegen (nur Superadmins)
 └── migrations/             # SQL-Migrationen (über npm run db:migration)
 ```
 

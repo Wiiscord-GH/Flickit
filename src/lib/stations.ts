@@ -12,7 +12,6 @@ export type Tool = {
 
 type StationTool = Tool & {
   status: ToolStatus
-  lastConfirmedAt: string
 }
 
 export type Station = {
@@ -34,7 +33,7 @@ export async function fetchStations() {
   const { data, error } = await supabase
     .from('stations')
     .select(
-      'id, name, lat, lng, address, operator, status, status_updated_at, station_tools (tool_id, status, last_confirmed_at, tools (name))',
+      'id, name, lat, lng, address, operator, status, status_updated_at, station_tools (tool_id, status, tools (name))',
     )
     .order('tool_id', { referencedTable: 'station_tools' })
   if (error) throw error
@@ -47,7 +46,6 @@ export async function fetchStations() {
         id: entry.tool_id,
         name: entry.tools.name,
         status: entry.status,
-        lastConfirmedAt: entry.last_confirmed_at,
       })),
     }),
   )

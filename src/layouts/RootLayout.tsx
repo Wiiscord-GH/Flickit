@@ -19,7 +19,12 @@ import MapIcon from '@mui/icons-material/Map'
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined'
 import MenuBookIcon from '@mui/icons-material/MenuBook'
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined'
+import PersonAddIcon from '@mui/icons-material/PersonAdd'
+import PersonAddOutlinedIcon from '@mui/icons-material/PersonAddOutlined'
+import ReportProblemIcon from '@mui/icons-material/ReportProblem'
+import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
 import useAuth from '../hooks/useAuth'
+import { isAdmin, isSuperadmin } from '../lib/auth'
 import { BOTTOM_NAV_HEIGHT, BOTTOM_NAV_MARGIN, BOTTOM_NAV_OFFSET } from './bottomNav'
 
 const navItems = [
@@ -34,6 +39,22 @@ const navItems = [
 
 type NavItem = (typeof navItems)[number]
 
+// Seiten für Admins bzw. Superadmins: auf dem Desktop in der Seitenleiste, auf dem
+// Handy kein eigener Tab (Einstieg über die Kontoseite, damit die Tab-Leiste gleich bleibt)
+const reportsItem: NavItem = {
+  path: '/meldungen',
+  label: 'Meldungen',
+  icon: <ReportProblemOutlinedIcon />,
+  activeIcon: <ReportProblemIcon />,
+}
+const createAccountItem: NavItem = {
+  path: '/konto-anlegen',
+  label: 'Konto anlegen',
+  icon: <PersonAddOutlinedIcon />,
+  activeIcon: <PersonAddIcon />,
+}
+const adminItems = [reportsItem, createAccountItem]
+
 const DRAWER_WIDTH = 240
 
 function RootLayout() {
@@ -47,10 +68,20 @@ function RootLayout() {
     icon: <AccountCircleOutlinedIcon />,
     activeIcon: <AccountCircleIcon />,
   }
-  const allItems = [...navItems, accountItem]
-  const activePath = allItems.find((item) =>
+  const tabItems = [...navItems, accountItem]
+  const profile = auth.status === 'signedIn' ? auth.profile : null
+  const drawerItems = [
+    ...navItems,
+    ...(isAdmin(profile) ? [reportsItem] : []),
+    ...(isSuperadmin(profile) ? [createAccountItem] : []),
+  ]
+  const activePath = [...tabItems, ...adminItems].find((item) =>
     item.path === '/' ? pathname === '/' : pathname.startsWith(item.path),
   )?.path
+  // Auf dem Handy gehören die Admin-Seiten zum Konto-Tab, dort ist ihr Einstieg
+  const activeTab = adminItems.some((item) => item.path === activePath)
+    ? accountItem.path
+    : activePath
 
   function drawerItem(item: NavItem) {
     const active = item.path === activePath
@@ -89,7 +120,7 @@ function RootLayout() {
             Flickit
           </Typography>
         </Toolbar>
-        <List sx={{ px: 1 }}>{navItems.map(drawerItem)}</List>
+        <List sx={{ px: 1 }}>{drawerItems.map(drawerItem)}</List>
         {/* Die Seitenleiste ist eine Flex-Spalte, mt: auto schiebt das Konto ganz nach unten */}
         <List sx={{ px: 1, mt: 'auto' }}>{drawerItem(accountItem)}</List>
       </Drawer>
@@ -131,7 +162,7 @@ function RootLayout() {
       >
         <BottomNavigation
           showLabels
-          value={activePath ?? false}
+          value={activeTab ?? false}
           sx={{
             height: BOTTOM_NAV_HEIGHT,
             bgcolor: 'transparent',
@@ -156,14 +187,14 @@ function RootLayout() {
             },
           }}
         >
-          {allItems.map((item) => (
+          {tabItems.map((item) => (
             <BottomNavigationAction
               key={item.path}
               component={Link}
               to={item.path}
               value={item.path}
               label={item.label}
-              icon={item.path === activePath ? item.activeIcon : item.icon}
+              icon={item.path === activeTab ? item.activeIcon : item.icon}
             />
           ))}
         </BottomNavigation>

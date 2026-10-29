@@ -1,22 +1,22 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Container,
-  IconButton,
-  InputAdornment,
-  TextField,
-  Typography,
-} from '@mui/material'
+import { Link } from 'react-router'
+import { Alert, Box, Button, CircularProgress, Container, TextField } from '@mui/material'
 import LogoutIcon from '@mui/icons-material/Logout'
-import VisibilityIcon from '@mui/icons-material/Visibility'
-import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
+import PersonAddOutlinedIcon from '@mui/icons-material/PersonAddOutlined'
+import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
 import PageHeader from '../components/PageHeader'
+import PasswordField from '../components/PasswordField'
 import useAuth from '../hooks/useAuth'
 import { bottomNavSpace } from '../layouts/bottomNav'
-import { ROLE_LABELS, signIn, signInErrorMessage, signOut, type Profile } from '../lib/auth'
+import {
+  ROLE_LABELS,
+  isAdmin,
+  isSuperadmin,
+  signIn,
+  signInErrorMessage,
+  signOut,
+  type Profile,
+} from '../lib/auth'
 
 // Anmelden mit Name und Passwort; angemeldet zeigt die Seite das eigene Konto mit
 // „Abmelden“. Ein Konto ist freiwillig, Karte und Anleitungen gehen auch ohne.
@@ -69,7 +69,6 @@ function FormContainer({ children }: { children: ReactNode }) {
 function LoginForm() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -102,31 +101,7 @@ function LoginForm() {
         // Handy-Tastatur soll den Namen nicht großschreiben oder „korrigieren“
         slotProps={{ htmlInput: { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
       />
-      <TextField
-        label="Passwort"
-        type={showPassword ? 'text' : 'password'}
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        autoComplete="current-password"
-        required
-        fullWidth
-        slotProps={{
-          input: {
-            endAdornment: (
-              <InputAdornment position="end">
-                <IconButton
-                  aria-label={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
-                  edge="end"
-                  onClick={() => setShowPassword((shown) => !shown)}
-                  sx={{ width: 48, height: 48 }}
-                >
-                  {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
-                </IconButton>
-              </InputAdornment>
-            ),
-          },
-        }}
-      />
+      <PasswordField value={password} onChange={setPassword} autoComplete="current-password" />
       {error && <Alert severity="error">{error}</Alert>}
       <Button
         type="submit"
@@ -138,9 +113,6 @@ function LoginForm() {
       >
         Anmelden
       </Button>
-      <Typography variant="body2" color="text.secondary">
-        Noch kein Konto? Konten legt ein Superadmin an.
-      </Typography>
     </Box>
   )
 }
@@ -166,6 +138,33 @@ function AccountActions({ profile }: { profile: Profile | null }) {
         <Alert severity="warning">Dein Profil konnte nicht geladen werden.</Alert>
       )}
       {failed && <Alert severity="error">Abmelden hat nicht geklappt. Versuch es noch einmal.</Alert>}
+      {/* Admin-Seiten auf dem Handy; auf dem Desktop stehen sie in der Seitenleiste */}
+      {isAdmin(profile) && (
+        <Button
+          component={Link}
+          to="/meldungen"
+          variant="outlined"
+          size="large"
+          fullWidth
+          startIcon={<ReportProblemOutlinedIcon />}
+          sx={{ minHeight: 48, display: { md: 'none' } }}
+        >
+          Meldungen bearbeiten
+        </Button>
+      )}
+      {isSuperadmin(profile) && (
+        <Button
+          component={Link}
+          to="/konto-anlegen"
+          variant="outlined"
+          size="large"
+          fullWidth
+          startIcon={<PersonAddOutlinedIcon />}
+          sx={{ minHeight: 48, display: { md: 'none' } }}
+        >
+          Konto anlegen
+        </Button>
+      )}
       <Button
         variant="outlined"
         size="large"

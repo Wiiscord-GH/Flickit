@@ -53,8 +53,6 @@ function StationCard({
   const details = [station.operator, distance !== null && `ca. ${formatDistance(distance)} entfernt`]
     .filter(Boolean)
     .join(' · ')
-  // Neueste Bestätigung eines Werkzeugs zeigt, wie aktuell die Angaben sind
-  const lastConfirmedAt = station.tools.map((tool) => tool.lastConfirmedAt).sort().at(-1)
 
   function openReport(tool: Tool | null) {
     setReportTool(tool)
@@ -118,11 +116,6 @@ function StationCard({
           </Typography>
         )}
       </Box>
-      {station.tools.length > 0 && (
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
-          Fehlt ein Werkzeug oder ist es kaputt? Tippe darauf, um es zu melden.
-        </Typography>
-      )}
 
       {route && (
         <Box sx={{ mt: 2 }}>
@@ -160,10 +153,9 @@ function StationCard({
         </Button>
       )}
 
-      {(distance === null || lastConfirmedAt) && (
+      {distance === null && (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5 }}>
-          {distance === null && 'Für die Route wird dein Standort benötigt. '}
-          {lastConfirmedAt && `Zuletzt bestätigt: ${formatMonth(lastConfirmedAt)}`}
+          Für die Route wird dein Standort benötigt.
         </Typography>
       )}
 

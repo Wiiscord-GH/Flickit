@@ -1,5 +1,5 @@
 import { divIcon, type DivIcon } from 'leaflet'
-import type { Station, StationStatus } from './stations'
+import type { Station } from './stations'
 
 // Marker als HTML statt als Bild: Leaflets Standard-Marker findet seine Bilddateien
 // im Vite-Build nicht, und so kommen die Farben per CSS aus dem MUI-Theme
@@ -14,22 +14,36 @@ function stationMarker(className: string) {
   return divIcon({ className, html: `<span>${WRENCH}</span>`, iconSize: [48, 48] })
 }
 
-// Verfügbare Stationen grün, nicht verfügbare rot (Klasse „unavailable“), jeweils
-// normal und ausgewählt. Nur einmal erzeugt, damit Leaflet die Marker nicht bei jedem
-// Rendern neu zeichnet.
-const STATION_ICONS: Record<StationStatus, { normal: DivIcon; selected: DivIcon }> = {
-  verfügbar: {
+// Farbe einer Station auf der Karte: grün = verfügbar, gelb = verfügbar, aber ein
+// Werkzeug fehlt oder ist defekt (Klasse „limited“), rot = nicht verfügbar (Klasse
+// „unavailable“)
+type MarkerKind = 'available' | 'limited' | 'unavailable'
+
+// Jeweils normal und ausgewählt. Nur einmal erzeugt, damit Leaflet die Marker nicht bei
+// jedem Rendern neu zeichnet.
+const STATION_ICONS: Record<MarkerKind, { normal: DivIcon; selected: DivIcon }> = {
+  available: {
     normal: stationMarker('station-marker'),
     selected: stationMarker('station-marker selected'),
   },
-  'nicht verfügbar': {
+  limited: {
+    normal: stationMarker('station-marker limited'),
+    selected: stationMarker('station-marker limited selected'),
+  },
+  unavailable: {
     normal: stationMarker('station-marker unavailable'),
     selected: stationMarker('station-marker unavailable selected'),
   },
 }
 
+function markerKind(station: Station): MarkerKind {
+  if (station.status === 'nicht verfügbar') return 'unavailable'
+  // Unbekannte Werkzeuge (keine Angabe) zählen nicht als defekt
+  return station.tools.some((tool) => tool.status !== 'vorhanden') ? 'limited' : 'available'
+}
+
 export function stationIcon(station: Station, selected: boolean) {
-  const icons = STATION_ICONS[station.status]
+  const icons = STATION_ICONS[markerKind(station)]
   return selected ? icons.selected : icons.normal
 }
 
