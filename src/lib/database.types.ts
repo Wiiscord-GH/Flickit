@@ -182,6 +182,61 @@ export type Database = {
         }
         Relationships: []
       }
+      reports: {
+        Row: {
+          created_at: string
+          id: number
+          kind: Database["public"]["Enums"]["report_kind"]
+          note: string | null
+          reported_by: string | null
+          station_id: number
+          status: Database["public"]["Enums"]["report_status"]
+          tool_id: number | null
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          kind: Database["public"]["Enums"]["report_kind"]
+          note?: string | null
+          reported_by?: string | null
+          station_id: number
+          status?: Database["public"]["Enums"]["report_status"]
+          tool_id?: number | null
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          kind?: Database["public"]["Enums"]["report_kind"]
+          note?: string | null
+          reported_by?: string | null
+          station_id?: number
+          status?: Database["public"]["Enums"]["report_status"]
+          tool_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reports_reported_by_fkey"
+            columns: ["reported_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "tools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       station_tools: {
         Row: {
           last_confirmed_at: string
@@ -283,6 +338,14 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
+      report_kind:
+        | "fehlt"
+        | "defekt"
+        | "beschädigt"
+        | "gesperrt"
+        | "abgebaut"
+        | "sonstiges"
+      report_status: "offen" | "erledigt"
       station_status: "verfügbar" | "nicht verfügbar"
       tool_status: "vorhanden" | "fehlt" | "defekt"
       user_role: "superadmin" | "admin" | "user"
@@ -416,6 +479,15 @@ export const Constants = {
   },
   public: {
     Enums: {
+      report_kind: [
+        "fehlt",
+        "defekt",
+        "beschädigt",
+        "gesperrt",
+        "abgebaut",
+        "sonstiges",
+      ],
+      report_status: ["offen", "erledigt"],
       station_status: ["verfügbar", "nicht verfügbar"],
       tool_status: ["vorhanden", "fehlt", "defekt"],
       user_role: ["superadmin", "admin", "user"],

@@ -3,8 +3,8 @@ import { fetchStations, fetchTools, type Station, type Tool } from '../lib/stati
 
 type StationsStatus = 'loading' | 'ready' | 'error'
 
-// Lädt alle Reparaturstationen und den Werkzeugkatalog (für den Filter) einmal beim
-// Öffnen der Karte
+// Lädt alle Reparaturstationen und den Werkzeugkatalog (für den Filter) beim Öffnen
+// der Karte, mit reload() bei Bedarf noch einmal
 function useStations() {
   const [stations, setStations] = useState<Station[]>([])
   const [tools, setTools] = useState<Tool[]>([])
@@ -29,12 +29,19 @@ function useStations() {
     }
   }, [attempt])
 
+  // Nach einem Fehler: zeigt wieder „Stationen werden geladen …“
   function retry() {
     setStatus('loading')
     setAttempt((count) => count + 1)
   }
 
-  return { stations, tools, status, retry }
+  // Im Hintergrund neu laden (z. B. nach einer Meldung); bis die Antwort da ist, bleibt
+  // der alte Stand sichtbar
+  function reload() {
+    setAttempt((count) => count + 1)
+  }
+
+  return { stations, tools, status, retry, reload }
 }
 
 export default useStations

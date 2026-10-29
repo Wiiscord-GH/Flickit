@@ -9,7 +9,7 @@ conventions, gotchas and new tables/routes here.
 "Fahrradreparaturstationen-Community") – university team project (FHV, course
 "Projektbasierter Einstieg ins Software Engineering", Team A). Stack: React 19 + TypeScript
 + Vite 8, MUI 9 (light/dark follows the OS), React Router 8, Supabase (cloud, no local Docker).
-Early stage: app shell with two tabs – **Karte** (Leaflet map with the repair stations from Supabase, tool filter, user location and bike routes) and **Anleitungen** (menu to narrow down the problem → step-by-step repair guides, see *Repair guides*). Optional login (account entry in the navigation, see *Accounts*). Tables: `stations`, `tools`, `station_tools`, `guides`, `guide_steps`, `guide_tools`, `guide_menu`, `profiles`.
+Early stage: app shell with two tabs – **Karte** (Leaflet map with the repair stations from Supabase, tool filter, user location, bike routes and problem reports) and **Anleitungen** (menu to narrow down the problem → step-by-step repair guides, see *Repair guides*). Optional login (account entry in the navigation, see *Accounts*). Tables: `stations`, `tools`, `station_tools`, `guides`, `guide_steps`, `guide_tools`, `guide_menu`, `profiles`, `reports`.
 
 Setup and DB workflow for humans: [README.md](README.md).
 
@@ -49,7 +49,7 @@ Rejected: "Karte zuerst" (manual searching) and "Problem zuerst" (needs a diagno
 
 1. "Welches Werkzeug brauchst du?" – tool checkboxes (Pumpe, Reifenadapter, Schraubenzieher, Inbus) → "Suchen"
 2. "Passende Stationen" – only stations that have **all** selected tools working, sorted by distance (browser geolocation)
-3. Station detail with per-tool status → "Mangel melden" (pick tool, "Meldung senden", no login)
+3. Station detail with per-tool status → "Mangel melden" (pick tool, "Meldung senden", no login) – done, see *Reports*
 4. "Alternative Station" – nearest station with that tool + "Route zeigen" (handing off to the maps app would be enough; the app draws the route in the map instead, see *Map*)
 
 Later: repair guides per defect (Annett), ratings, photos, maintenance dashboard for station operators (ÖAMTC), English UI/pictograms.
@@ -74,10 +74,18 @@ Implemented (details under *Current schema*):
 - `tools` – catalogue: Pumpe, Ventiladapter, Reifenheber, Inbus, Torx T25, Konusschlüssel 8/10 + 9/11, Steuersatz-/Pedalschlüssel, Schraubenzieher (based on ÖAMTC station equipment)
 - `station_tools` – station × tool, status (vorhanden/fehlt/defekt), last_confirmed_at. Availability lives here, not on the tool.
 - `guides`, `guide_steps`, `guide_tools`, `guide_menu` – repair guides, see *Repair guides*
+- `reports` – problem reports for a station or a tool, see *Reports*
 
-Planned, **not implemented yet**:
-- `reports` – station, tool, kind, status (offen/erledigt), created_at; anonymous insert allowed
-- Route, user location and bike are not stored.
+Not stored: route, user location and bike.
+
+### Reports (Probleme melden)
+
+User story 2.2. Two entry points in the `StationCard`: the warning icon in the header (problem with the whole station) and a tap on a tool chip (problem with that tool). Both open `ReportSheet` (bottom drawer like the tool filter): pick the kind, optional description (required for „Anderes Problem“), „Meldung senden“.
+- Kinds: station `beschädigt`/`gesperrt`/`abgebaut`/`sonstiges`, tool `fehlt`/`defekt` (labels in `lib/reports.ts`; the DB checks that kind and target match).
+- **Works without an account.** The reporter comes from the session (`reported_by` default `auth.uid()`, null = anonymous); the API can't set it (column grants).
+- **Team decision:** a report by a signed-in user (any role) changes the status at once – the station becomes „nicht verfügbar“, the tool „fehlt“/„defekt“ (trigger `apply_report`). An anonymous report is **only stored** and changes nothing, so nobody can take stations off the map without an account. This deviates from story 2.2 („status updates for everyone“) on purpose. The form tells the user which case applies.
+- After sending, the map reloads the stations in the background (`reload` in `useStations`), so the marker and chips show the new status. `MapPage` stores only the selected station's id for this.
+- Reports can't be read through the API yet (only in the Supabase dashboard). There's no way to set a report to „erledigt“ or to put a station back to „verfügbar“ except SQL.
 
 ### Repair guides (Anleitungen)
 
@@ -93,10 +101,10 @@ Covers user stories 1.1–1.3 and is the bridge for Annett (she doesn't know whi
 
 - The primary persona (Annett) isn't served by the chosen vision, which focuses on Alex. The bridge is the Anleitungen tab (problem → guide → map filtered on the needed tools, see *Repair guides*).
 - Crowdsourced data can't *guarantee* equipment, so show status age and confirmations instead.
-- Anonymous reports can be abused. Needs mitigation: rate limits, a "gemeldet" status, confirmation by other users, admin review.
+- Anonymous reports can be abused. They no longer change any status (see *Reports*), but they can still flood the table. Still open: rate limits, admin review, and what to do with anonymous reports (e.g. confirmation by other users).
 - Which valve types/adapters should the catalogue track? Road bikes usually have Presta/Sclaverand valves, others Schrader or Dunlop.
 - The start data (74 stations in Vorarlberg) was imported once from OpenStreetMap: ODbL licence, so the "© OpenStreetMap" attribution must stay visible. OSM only says clearly whether there is a pump (and, rarely, a screwdriver), so every other tool is unknown (no `station_tools` row) until someone confirms it. To make filter and guides usable, `seed_station_tools` adds **invented but plausible** tool data (a typical kit per station type, a few fehlt/defekt, confirmation dates in 2026; 5 stations stay unknown). It deliberately looks real in the app, but it isn't – remove it before real operation (how: comment in the migration). The OSM rows were left unchanged. The same goes for the station status from `seed_station_status` (5 stations nicht verfügbar: 3 winter closures in the mountains, 1 construction site, 1 removed; the others verfügbar since their latest tool confirmation). Addresses are the nearest street from Nominatim. There is no way yet to add or edit stations except new migrations.
-- Accounts exist now (see *Accounts*), but login stays **optional**: the core flow runs as `anon`; reading stations/tools is done, inserting reports is still open. Roles don't unlock anything in the app yet.
+- Accounts exist now (see *Accounts*), but login stays **optional**: the core flow runs as `anon` (reading stations/tools, sending reports). Being signed in only matters for reports (status changes at once); the roles don't differ in the app yet.
 
 ### Accounts
 
@@ -122,11 +130,11 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 - [src/router.tsx](src/router.tsx) – all pages are children of `RootLayout`; add new routes above the `*` route. `/` = `MapPage`, `/anleitungen` = `GuidesPage` (top menu level), `/anleitungen/thema/:entryId` = `GuidesPage` (entries below a menu entry), `/anleitungen/:guideId` = `GuidePage`, `/anmelden` = `LoginPage` (login form, or the own account with „Abmelden“ when signed in)
 - [src/layouts/RootLayout.tsx](src/layouts/RootLayout.tsx) – app navigation from the `navItems` array: **floating, pill-shaped bottom tab bar on mobile** (translucent with blur), permanent side drawer from `md` up. No global AppBar – each page renders its own header. `main` is a flex column, so a page can fill the screen with `flex: 1` (as the map does). `main` has **no bottom padding** – content runs behind the floating tab bar; scrollable pages must reserve space themselves with `bottomNavSpace` from [src/layouts/bottomNav.ts](src/layouts/bottomNav.ts) (`pb`/`mb`).
 - [src/pages/](src/pages/) – one file per page. Page headers/text use `<Container maxWidth="md" sx={{ mx: 0, px: { md: 4 } }}>` – left-aligned next to the desktop drawer. Empty states are centred in the whole remaining area (`flex: 1` box), not inside the container. Pages with a title use `PageHeader` (with `backTo` it shows a back arrow that works like the browser's back button and falls back to `backTo` when the page was opened directly).
-- [src/components/](src/components/) – shared components (`AuthProvider`, `EmptyState`, `PageHeader`, `StationCard`, `ToolFilterSheet`)
-- [src/hooks/](src/hooks/) – `useGeolocation` (browser location, never stored), `useStations` (loads all stations and the tool catalogue once from Supabase), `useGuideMenu` (loads the whole guide menu once and keeps it in a module variable, so browsing levels and „back“ need no loading), `useGuide` (one guide with steps and tools), `useAuth` (login status + own profile from `AuthProvider`, which wraps the router in `main.tsx`)
+- [src/components/](src/components/) – shared components (`AuthProvider`, `EmptyState`, `PageHeader`, `ReportSheet`, `StationCard`, `ToolFilterSheet`)
+- [src/hooks/](src/hooks/) – `useGeolocation` (browser location, never stored), `useStations` (loads all stations and the tool catalogue from Supabase; `reload` refreshes in the background), `useGuideMenu` (loads the whole guide menu once and keeps it in a module variable, so browsing levels and „back“ need no loading), `useGuide` (one guide with steps and tools), `useAuth` (login status + own profile from `AuthProvider`, which wraps the router in `main.tsx`)
 - [src/theme.ts](src/theme.ts) – MUI theme: light/dark follows the OS (`colorSchemes` + `cssVariables`), primary green, radius 12. Use theme tokens (`primary.main`, `action.selected`, `var(--mui-palette-…)`) instead of hard-coded colours.
 - [src/lib/supabaseClient.ts](src/lib/supabaseClient.ts) – typed `supabase` client
-- [src/lib/stations.ts](src/lib/stations.ts), [src/lib/routing.ts](src/lib/routing.ts), [src/lib/mapIcons.ts](src/lib/mapIcons.ts), [src/lib/toolFilter.ts](src/lib/toolFilter.ts), [src/lib/guides.ts](src/lib/guides.ts), [src/lib/auth.ts](src/lib/auth.ts) – station/tool queries (Supabase), bike routing, marker icons, tool filter (see *Map* below), guide/menu queries, sign-in/out + profile
+- [src/lib/stations.ts](src/lib/stations.ts), [src/lib/routing.ts](src/lib/routing.ts), [src/lib/mapIcons.ts](src/lib/mapIcons.ts), [src/lib/toolFilter.ts](src/lib/toolFilter.ts), [src/lib/guides.ts](src/lib/guides.ts), [src/lib/auth.ts](src/lib/auth.ts), [src/lib/reports.ts](src/lib/reports.ts) – station/tool queries (Supabase), bike routing, marker icons, tool filter (see *Map* below), guide/menu queries, sign-in/out + profile, sending reports
 - [src/lib/database.types.ts](src/lib/database.types.ts) – **generated** by `db:types`, never edit by hand
 - [supabase/migrations/](supabase/migrations/) – the source of truth for the schema
 
@@ -177,4 +185,5 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 - `public.guide_tools` – PK (`guide_id`, `tool_id`), cascade delete with the guide.
 - `public.guide_menu` – `parent_id` (self reference, null = top level, cascade), `title`, `guide_id` (nullable), `position` (order within a level).
 - `public.profiles` (`create_profiles_with_roles`) – `id` (= `auth.users.id`, cascade), `username` (unique, `^[a-z0-9._-]{3,30}$`), `role` (enum `user_role`: superadmin/admin/user, default user), timestamps. Only `authenticated` may read, and only the own row; no write policies, so role and username can only be changed with SQL. Rows come from the trigger `on_auth_user_created` → `public.handle_new_user()` (security definer): username = part of the e-mail before the @, role always `user` (never from user metadata – users can edit that themselves).
-- `stations`, `tools`, `station_tools`, `guides`, `guide_steps`, `guide_tools`, `guide_menu`: `anon` and `authenticated` may only **read** (select policies + grants). There are no write policies yet; data only comes through migrations.
+- `public.reports` (`create_reports`) – `station_id` (cascade), `tool_id` (null = whole station), `kind` (enum `report_kind`, check against the target), `note` (≤ 500 chars, required for `sonstiges`), `reported_by` (→ `profiles`, default `auth.uid()`, set null when the account is deleted), `status` (enum `report_status`: offen/erledigt), `created_at`. `anon` and `authenticated` may only **insert**, and only `station_id`, `tool_id`, `kind`, `note` (column grants); no select. Trigger `reports_apply_report` → `public.apply_report()` (security definer) applies reports with a `reported_by` to `stations.status` / `station_tools` (upsert, also for tools without a row) and sets `status_updated_at` / `last_confirmed_at`.
+- `stations`, `tools`, `station_tools`, `guides`, `guide_steps`, `guide_tools`, `guide_menu`: `anon` and `authenticated` may only **read** (select policies + grants). There are no write policies; data comes through migrations and the `apply_report` trigger.

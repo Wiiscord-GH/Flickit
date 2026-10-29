@@ -46,9 +46,17 @@ const LOCATION_ZOOM = 15
 function MapPage() {
   const [map, setMap] = useState<LeafletMap | null>(null)
   const { location, error: locationError } = useGeolocation()
-  const { stations, tools, status: stationsStatus, retry: retryStations } = useStations()
+  const {
+    stations,
+    tools,
+    status: stationsStatus,
+    retry: retryStations,
+    reload: reloadStations,
+  } = useStations()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [selected, setSelected] = useState<Station | null>(null)
+  // Nur die id merken: Nach dem Neuladen (z. B. nach einer Meldung) zeigt die
+  // Stationskarte so gleich den neuen Stand
+  const [selectedId, setSelectedId] = useState<number | null>(null)
   const [route, setRoute] = useState<BikeRoute | null>(null)
   const [routeStatus, setRouteStatus] = useState<RouteStatus>('idle')
   const [showLocationHint, setShowLocationHint] = useState(false)
@@ -64,6 +72,7 @@ function MapPage() {
     [stations, toolIds],
   )
   const filterNames = tools.filter((tool) => toolIds.includes(tool.id)).map((tool) => tool.name)
+  const selected = stations.find((station) => station.id === selectedId) ?? null
 
   // Sobald Standort und Stationen da sind, einmal zum Standort springen – mit der
   // nächsten passenden Station im Bild (wichtig, wenn man mit Filter aus einer
@@ -88,7 +97,7 @@ function MapPage() {
   // Station auswählen (oder mit null die Auswahl aufheben); eine alte Route verschwindet
   function selectStation(station: Station | null) {
     routeRequest.current?.abort()
-    setSelected(station)
+    setSelectedId(station?.id ?? null)
     setRoute(null)
     setRouteStatus('idle')
   }
@@ -333,6 +342,8 @@ function MapPage() {
             route={route}
             routeStatus={routeStatus}
             onShowRoute={showRoute}
+            // Bei angemeldeten Nutzern hat die Datenbank den Status schon geändert
+            onReported={reloadStations}
             onClose={() => selectStation(null)}
           />
         )}
