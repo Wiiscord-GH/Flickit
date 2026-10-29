@@ -32,10 +32,10 @@ import ToolFilterSheet from '../components/ToolFilterSheet'
 import useGeolocation from '../hooks/useGeolocation'
 import useStations from '../hooks/useStations'
 import { bottomNavSpace } from '../layouts/bottomNav'
-import { selectedStationIcon, stationIcon, userLocationIcon } from '../lib/mapIcons'
+import { stationIcon, userLocationIcon } from '../lib/mapIcons'
 import { fetchBikeRoute, type BikeRoute } from '../lib/routing'
 import type { Station } from '../lib/stations'
-import { hasWorkingTools, readToolFilter, toolFilterParams } from '../lib/toolFilter'
+import { matchesToolFilter, readToolFilter, toolFilterParams } from '../lib/toolFilter'
 
 // Startansicht, solange der Standort unbekannt ist: Dornbirn (FH Vorarlberg)
 const DEFAULT_CENTER: LatLngTuple = [47.4065, 9.7445]
@@ -60,7 +60,7 @@ function MapPage() {
   // Werkzeugfilter aus der URL (siehe lib/toolFilter.ts); ohne Filter passen alle Stationen
   const toolIds = useMemo(() => readToolFilter(searchParams), [searchParams])
   const visibleStations = useMemo(
-    () => stations.filter((station) => hasWorkingTools(station, toolIds)),
+    () => stations.filter((station) => matchesToolFilter(station, toolIds)),
     [stations, toolIds],
   )
   const filterNames = tools.filter((tool) => toolIds.includes(tool.id)).map((tool) => tool.name)
@@ -145,7 +145,7 @@ function MapPage() {
     // Liegt keine passende Station im Bild, die nächstgelegene mit ins Bild holen
     if (!map) return
     const view = map.getBounds()
-    const matches = stations.filter((station) => hasWorkingTools(station, newToolIds))
+    const matches = stations.filter((station) => matchesToolFilter(station, newToolIds))
     if (matches.some((station) => view.contains([station.lat, station.lng]))) return
     const from = location ? latLng(location.lat, location.lng) : map.getCenter()
     const nearest = nearestStation(matches, from)
@@ -206,7 +206,7 @@ function MapPage() {
             <Marker
               key={station.id}
               position={[station.lat, station.lng]}
-              icon={isSelected ? selectedStationIcon : stationIcon}
+              icon={stationIcon(station, isSelected)}
               zIndexOffset={isSelected ? 1000 : 0}
               title={station.name ?? 'Reparaturstation'}
               eventHandlers={{ click: () => selectStation(station) }}
@@ -350,10 +350,13 @@ function MapPage() {
   )
 }
 
-// Nächstgelegene Station (Luftlinie)
+// Nächstgelegene verfügbare Station (Luftlinie). Nicht verfügbare Stationen sind auch
+// ohne Filter kein Ziel, sonst würde „Nächste Station“ zu einer gesperrten führen.
 function nearestStation(stations: Station[], from: LatLng) {
   const distance = (station: Station) => from.distanceTo([station.lat, station.lng])
-  return stations.toSorted((a, b) => distance(a) - distance(b))[0]
+  return stations
+    .filter((station) => station.status === 'verfügbar')
+    .toSorted((a, b) => distance(a) - distance(b))[0]
 }
 
 // Kartenausschnitt so wählen, dass alle Punkte sichtbar sind und nicht unter den
@@ -428,6 +431,10 @@ const mapStyles: SxProps<Theme> = (theme) => ({
   },
   '& .station-marker svg': { width: '55%', fill: 'var(--mui-palette-primary-contrastText)' },
   '& .station-marker.selected span': { width: 46, height: 46, bgcolor: 'primary.dark' },
+  // Station nicht verfügbar
+  '& .station-marker.unavailable span': { bgcolor: 'error.main' },
+  '& .station-marker.unavailable.selected span': { bgcolor: 'error.dark' },
+  '& .station-marker.unavailable svg': { fill: 'var(--mui-palette-error-contrastText)' },
 
   // Eigener Standort und Route
   '& .user-location span': {

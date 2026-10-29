@@ -19,10 +19,16 @@ export function mapLinkForTools(toolIds: number[]) {
   return `/?${toolFilterParams(toolIds)}`
 }
 
-// Eine Station passt, wenn alle gewählten Werkzeuge dort funktionieren (Status
-// „vorhanden“). Defekte, fehlende und unbekannte Werkzeuge zählen nicht.
-export function hasWorkingTools(station: Station, toolIds: number[]) {
-  return toolIds.every((id) =>
-    station.tools.some((tool) => tool.id === id && tool.status === 'vorhanden'),
+// Ohne Filter passen alle Stationen (nicht verfügbare erscheinen rot auf der Karte).
+// Mit Filter passt eine Station nur, wenn sie verfügbar ist und alle gewählten Werkzeuge
+// dort funktionieren (Status „vorhanden“). Defekte, fehlende und unbekannte Werkzeuge
+// zählen nicht.
+export function matchesToolFilter(station: Station, toolIds: number[]) {
+  if (toolIds.length === 0) return true
+  return (
+    station.status === 'verfügbar' &&
+    toolIds.every((id) =>
+      station.tools.some((tool) => tool.id === id && tool.status === 'vorhanden'),
+    )
   )
 }

@@ -4,20 +4,22 @@ import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined'
 import CloseIcon from '@mui/icons-material/Close'
 import DirectionsIcon from '@mui/icons-material/Directions'
 import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike'
+import DirectionsWalkIcon from '@mui/icons-material/DirectionsWalk'
 import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
 import RemoveCircleOutlinedIcon from '@mui/icons-material/RemoveCircleOutlined'
-import type { BikeRoute } from '../lib/routing'
+import { walkingDuration, type BikeRoute } from '../lib/routing'
 import type { Station, ToolStatus } from '../lib/stations'
 
 export type RouteStatus = 'idle' | 'loading' | 'error'
 
-// Darstellung je Werkzeugstatus; der Status steht auch im Text, nicht nur in der Farbe
+// Darstellung je Werkzeugstatus: grün = verfügbar, rot = nicht verfügbar. Ob es fehlt
+// oder defekt ist, steht im Text und am Icon, nicht nur in der Farbe.
 const STATUS_CHIPS: Record<
   ToolStatus,
-  { color: 'success' | 'warning' | 'error'; icon: ReactElement; suffix: string }
+  { color: 'success' | 'error'; icon: ReactElement; suffix: string }
 > = {
   vorhanden: { color: 'success', icon: <CheckCircleOutlinedIcon />, suffix: '' },
-  fehlt: { color: 'warning', icon: <RemoveCircleOutlinedIcon />, suffix: ' fehlt' },
+  fehlt: { color: 'error', icon: <RemoveCircleOutlinedIcon />, suffix: ' fehlt' },
   defekt: { color: 'error', icon: <ErrorOutlinedIcon />, suffix: ' defekt' },
 }
 
@@ -64,6 +66,13 @@ function StationCard({
         </IconButton>
       </Box>
 
+      {/* Erklärt den roten Marker */}
+      {station.status === 'nicht verfügbar' && (
+        <Alert severity="error" sx={{ mt: 1.5 }}>
+          Diese Station ist seit {formatMonth(station.statusUpdatedAt)} nicht verfügbar.
+        </Alert>
+      )}
+
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
         {station.tools.length > 0 ? (
           station.tools.map((tool) => {
@@ -87,10 +96,19 @@ function StationCard({
       </Box>
 
       {route && (
-        <Typography sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2, fontWeight: 600 }}>
-          <DirectionsBikeIcon color="info" />
-          {formatDistance(route.distance)} · {formatDuration(route.duration)} mit dem Rad
-        </Typography>
+        <Box sx={{ mt: 2 }}>
+          <Typography sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600 }}>
+            <DirectionsBikeIcon color="info" />
+            {formatDistance(route.distance)} · {formatDuration(route.duration)} mit dem Rad
+          </Typography>
+          <Typography
+            color="text.secondary"
+            sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}
+          >
+            <DirectionsWalkIcon color="info" />
+            {formatDuration(walkingDuration(route.distance))} zu Fuß
+          </Typography>
+        </Box>
       )}
       {routeStatus === 'error' && (
         <Alert severity="error" sx={{ mt: 2 }}>

@@ -158,6 +158,30 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["user_role"]
+          updated_at: string
+          username: string
+        }
+        Insert: {
+          created_at?: string
+          id: string
+          role?: Database["public"]["Enums"]["user_role"]
+          updated_at?: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["user_role"]
+          updated_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
       station_tools: {
         Row: {
           last_confirmed_at: string
@@ -204,6 +228,8 @@ export type Database = {
           name: string | null
           operator: string | null
           osm_id: string | null
+          status: Database["public"]["Enums"]["station_status"]
+          status_updated_at: string
           updated_at: string
         }
         Insert: {
@@ -215,6 +241,8 @@ export type Database = {
           name?: string | null
           operator?: string | null
           osm_id?: string | null
+          status?: Database["public"]["Enums"]["station_status"]
+          status_updated_at?: string
           updated_at?: string
         }
         Update: {
@@ -226,6 +254,8 @@ export type Database = {
           name?: string | null
           operator?: string | null
           osm_id?: string | null
+          status?: Database["public"]["Enums"]["station_status"]
+          status_updated_at?: string
           updated_at?: string
         }
         Relationships: []
@@ -253,7 +283,9 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
+      station_status: "verfügbar" | "nicht verfügbar"
       tool_status: "vorhanden" | "fehlt" | "defekt"
+      user_role: "superadmin" | "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -384,7 +416,9 @@ export const Constants = {
   },
   public: {
     Enums: {
+      station_status: ["verfügbar", "nicht verfügbar"],
       tool_status: ["vorhanden", "fehlt", "defekt"],
+      user_role: ["superadmin", "admin", "user"],
     },
   },
 } as const

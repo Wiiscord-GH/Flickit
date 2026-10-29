@@ -1,4 +1,5 @@
-import { divIcon } from 'leaflet'
+import { divIcon, type DivIcon } from 'leaflet'
+import type { Station, StationStatus } from './stations'
 
 // Marker als HTML statt als Bild: Leaflets Standard-Marker findet seine Bilddateien
 // im Vite-Build nicht, und so kommen die Farben per CSS aus dem MUI-Theme
@@ -13,8 +14,24 @@ function stationMarker(className: string) {
   return divIcon({ className, html: `<span>${WRENCH}</span>`, iconSize: [48, 48] })
 }
 
-export const stationIcon = stationMarker('station-marker')
-export const selectedStationIcon = stationMarker('station-marker selected')
+// Verfügbare Stationen grün, nicht verfügbare rot (Klasse „unavailable“), jeweils
+// normal und ausgewählt. Nur einmal erzeugt, damit Leaflet die Marker nicht bei jedem
+// Rendern neu zeichnet.
+const STATION_ICONS: Record<StationStatus, { normal: DivIcon; selected: DivIcon }> = {
+  verfügbar: {
+    normal: stationMarker('station-marker'),
+    selected: stationMarker('station-marker selected'),
+  },
+  'nicht verfügbar': {
+    normal: stationMarker('station-marker unavailable'),
+    selected: stationMarker('station-marker unavailable selected'),
+  },
+}
+
+export function stationIcon(station: Station, selected: boolean) {
+  const icons = STATION_ICONS[station.status]
+  return selected ? icons.selected : icons.normal
+}
 
 export const userLocationIcon = divIcon({
   className: 'user-location',

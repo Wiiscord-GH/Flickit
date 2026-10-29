@@ -2,6 +2,7 @@ import type { Database } from './database.types'
 import { supabase } from './supabaseClient'
 
 export type ToolStatus = Database['public']['Enums']['tool_status']
+export type StationStatus = Database['public']['Enums']['station_status']
 
 // Eintrag aus dem Werkzeugkatalog (Tabelle tools)
 export type Tool = {
@@ -21,6 +22,8 @@ export type Station = {
   lng: number
   address: string | null
   operator: string | null
+  status: StationStatus // „nicht verfügbar“ z. B. bei Baustelle oder Wintersperre
+  statusUpdatedAt: string
   tools: StationTool[] // nur Werkzeuge mit bekanntem Status, in Katalogreihenfolge
 }
 
@@ -31,14 +34,15 @@ export async function fetchStations() {
   const { data, error } = await supabase
     .from('stations')
     .select(
-      'id, name, lat, lng, address, operator, station_tools (tool_id, status, last_confirmed_at, tools (name))',
+      'id, name, lat, lng, address, operator, status, status_updated_at, station_tools (tool_id, status, last_confirmed_at, tools (name))',
     )
     .order('tool_id', { referencedTable: 'station_tools' })
   if (error) throw error
 
   return data.map(
-    ({ station_tools, ...station }): Station => ({
+    ({ station_tools, status_updated_at, ...station }): Station => ({
       ...station,
+      statusUpdatedAt: status_updated_at,
       tools: station_tools.map((entry) => ({
         id: entry.tool_id,
         name: entry.tools.name,

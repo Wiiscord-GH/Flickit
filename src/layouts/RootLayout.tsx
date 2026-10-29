@@ -12,11 +12,14 @@ import {
   Toolbar,
   Typography,
 } from '@mui/material'
+import AccountCircleIcon from '@mui/icons-material/AccountCircle'
+import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined'
 import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike'
 import MapIcon from '@mui/icons-material/Map'
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined'
 import MenuBookIcon from '@mui/icons-material/MenuBook'
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined'
+import useAuth from '../hooks/useAuth'
 import { BOTTOM_NAV_HEIGHT, BOTTOM_NAV_MARGIN, BOTTOM_NAV_OFFSET } from './bottomNav'
 
 const navItems = [
@@ -29,13 +32,44 @@ const navItems = [
   },
 ]
 
+type NavItem = (typeof navItems)[number]
+
 const DRAWER_WIDTH = 240
 
 function RootLayout() {
   const { pathname } = useLocation()
-  const activePath = navItems.find((item) =>
+  const auth = useAuth()
+  // Konto: auf dem Handy der dritte Tab, auf dem Desktop unten in der Seitenleiste.
+  // Beschriftet mit „Anmelden“ oder, wenn angemeldet, mit dem Username.
+  const accountItem: NavItem = {
+    path: '/anmelden',
+    label: auth.status === 'signedIn' ? (auth.profile?.username ?? 'Konto') : 'Anmelden',
+    icon: <AccountCircleOutlinedIcon />,
+    activeIcon: <AccountCircleIcon />,
+  }
+  const allItems = [...navItems, accountItem]
+  const activePath = allItems.find((item) =>
     item.path === '/' ? pathname === '/' : pathname.startsWith(item.path),
   )?.path
+
+  function drawerItem(item: NavItem) {
+    const active = item.path === activePath
+    return (
+      <ListItemButton
+        key={item.path}
+        component={Link}
+        to={item.path}
+        selected={active}
+        sx={{ borderRadius: 3, mb: 0.5 }}
+      >
+        <ListItemIcon sx={{ color: active ? 'primary.main' : undefined }}>
+          {active ? item.activeIcon : item.icon}
+        </ListItemIcon>
+        {/* Lange Usernames mit „…“ kürzen */}
+        <ListItemText primary={item.label} slotProps={{ primary: { noWrap: true } }} />
+      </ListItemButton>
+    )
+  }
 
   return (
     <Box sx={{ display: 'flex', height: '100dvh' }}>
@@ -55,25 +89,9 @@ function RootLayout() {
             Flickit
           </Typography>
         </Toolbar>
-        <List sx={{ px: 1 }}>
-          {navItems.map((item) => {
-            const active = item.path === activePath
-            return (
-              <ListItemButton
-                key={item.path}
-                component={Link}
-                to={item.path}
-                selected={active}
-                sx={{ borderRadius: 3, mb: 0.5 }}
-              >
-                <ListItemIcon sx={{ color: active ? 'primary.main' : undefined }}>
-                  {active ? item.activeIcon : item.icon}
-                </ListItemIcon>
-                <ListItemText primary={item.label} />
-              </ListItemButton>
-            )
-          })}
-        </List>
+        <List sx={{ px: 1 }}>{navItems.map(drawerItem)}</List>
+        {/* Die Seitenleiste ist eine Flex-Spalte, mt: auto schiebt das Konto ganz nach unten */}
+        <List sx={{ px: 1, mt: 'auto' }}>{drawerItem(accountItem)}</List>
       </Drawer>
 
       <Box
@@ -128,9 +146,17 @@ function RootLayout() {
             },
             '& .Mui-selected .MuiSvgIcon-root': { bgcolor: 'action.selected' },
             '& .Mui-selected .MuiBottomNavigationAction-label': { fontWeight: 600 },
+            // Lange Usernames mit „…“ kürzen, statt die Tabs zu verbreitern
+            '& .MuiBottomNavigationAction-root': { minWidth: 0 },
+            '& .MuiBottomNavigationAction-label': {
+              maxWidth: '100%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            },
           }}
         >
-          {navItems.map((item) => (
+          {allItems.map((item) => (
             <BottomNavigationAction
               key={item.path}
               component={Link}

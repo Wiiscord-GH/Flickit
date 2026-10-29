@@ -11,7 +11,7 @@ import {
   Typography,
 } from '@mui/material'
 import type { Station, Tool } from '../lib/stations'
-import { hasWorkingTools } from '../lib/toolFilter'
+import { matchesToolFilter } from '../lib/toolFilter'
 
 type ToolFilterSheetProps = {
   open: boolean
@@ -55,7 +55,7 @@ function ToolFilterForm({
 }: Omit<ToolFilterSheetProps, 'open' | 'onClose'>) {
   // Auswahl im Blatt; auf der Karte gilt sie erst nach „… anzeigen“
   const [draft, setDraft] = useState(selectedToolIds)
-  const matchCount = stations.filter((station) => hasWorkingTools(station, draft)).length
+  const matchCount = stations.filter((station) => matchesToolFilter(station, draft)).length
 
   function toggle(toolId: number) {
     setDraft((ids) => (ids.includes(toolId) ? ids.filter((id) => id !== toolId) : [...ids, toolId]))
@@ -68,13 +68,14 @@ function ToolFilterForm({
           Welches Werkzeug brauchst du?
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Die Karte zeigt nur Stationen, an denen alle gewählten Werkzeuge funktionieren.
+          Die Karte zeigt nur verfügbare Stationen, an denen alle gewählten Werkzeuge
+          funktionieren.
         </Typography>
       </Box>
 
       <List sx={{ overflowY: 'auto', minHeight: 0 }}>
         {tools.map((tool) => {
-          const count = stations.filter((station) => hasWorkingTools(station, [tool.id])).length
+          const count = stations.filter((station) => matchesToolFilter(station, [tool.id])).length
           const labelId = `werkzeug-${tool.id}`
           return (
             <ListItemButton key={tool.id} onClick={() => toggle(tool.id)} sx={{ px: 2.5, py: 0.5 }}>
