@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Alert, Box, Button, CircularProgress, Container, TextField } from '@mui/material'
+import AddLocationAltOutlinedIcon from '@mui/icons-material/AddLocationAltOutlined'
 import LogoutIcon from '@mui/icons-material/Logout'
 import PersonAddOutlinedIcon from '@mui/icons-material/PersonAddOutlined'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
@@ -150,6 +151,19 @@ function AccountActions({ profile }: { profile: Profile | null }) {
           sx={{ minHeight: 48, display: { md: 'none' } }}
         >
           Meldungen bearbeiten
+        </Button>
+      )}
+      {isAdmin(profile) && (
+        <Button
+          component={Link}
+          to="/station-anlegen"
+          variant="outlined"
+          size="large"
+          fullWidth
+          startIcon={<AddLocationAltOutlinedIcon />}
+          sx={{ minHeight: 48, display: { md: 'none' } }}
+        >
+          Station anlegen
         </Button>
       )}
       {isSuperadmin(profile) && (

@@ -57,3 +57,35 @@ export async function fetchTools(): Promise<Tool[]> {
   if (error) throw error
   return data
 }
+
+export type NewStation = {
+  lat: number
+  lng: number
+  name: string // leer = ohne Namen („Reparaturstation“)
+  address: string
+  operator: string
+  toolIds: number[] // Werkzeuge, die vor Ort sind und funktionieren
+}
+
+// Neue Station anlegen (nur Admins und Superadmins, geprüft in der Datenbank). Angehakte
+// Werkzeuge gelten als vorhanden, alle anderen bleiben unbekannt. Leere Texte speichert
+// die Datenbank als „keine Angabe“.
+export async function createStation(station: NewStation) {
+  const { data, error } = await supabase.rpc('create_station', {
+    station_lat: station.lat,
+    station_lng: station.lng,
+    station_name: station.name,
+    station_address: station.address,
+    station_operator: station.operator,
+    tool_ids: station.toolIds,
+  })
+  if (error) throw error
+  return data
+}
+
+// Station löschen (nur Admins und Superadmins, geprüft in der Datenbank). Werkzeugangaben
+// und Meldungen der Station werden mitgelöscht.
+export async function deleteStation(stationId: number) {
+  const { error } = await supabase.rpc('delete_station', { target_station_id: stationId })
+  if (error) throw error
+}

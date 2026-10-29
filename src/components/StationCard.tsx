@@ -1,15 +1,32 @@
 import { useState, type ReactElement } from 'react'
-import { Alert, Box, Button, Chip, IconButton, Paper, Tooltip, Typography } from '@mui/material'
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  IconButton,
+  Paper,
+  Tooltip,
+  Typography,
+} from '@mui/material'
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined'
 import CloseIcon from '@mui/icons-material/Close'
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import DirectionsIcon from '@mui/icons-material/Directions'
 import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike'
 import DirectionsWalkIcon from '@mui/icons-material/DirectionsWalk'
 import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
 import RemoveCircleOutlinedIcon from '@mui/icons-material/RemoveCircleOutlined'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
+import useAuth from '../hooks/useAuth'
+import { isAdmin } from '../lib/auth'
 import { walkingDuration, type BikeRoute } from '../lib/routing'
-import type { Station, Tool, ToolStatus } from '../lib/stations'
+import { deleteStation, type Station, type Tool, type ToolStatus } from '../lib/stations'
 import ReportSheet from './ReportSheet'
 
 export type RouteStatus = 'idle' | 'loading' | 'error'
@@ -32,6 +49,7 @@ type StationCardProps = {
   routeStatus: RouteStatus
   onShowRoute: () => void
   onReported: () => void
+  onDeleted: () => void
   onClose: () => void
 }
 
@@ -43,12 +61,17 @@ function StationCard({
   routeStatus,
   onShowRoute,
   onReported,
+  onDeleted,
   onClose,
 }: StationCardProps) {
   // Meldeformular für ein Werkzeug oder (null) die ganze Station. Das Werkzeug bleibt
   // beim Schließen gesetzt, damit das Formular beim Hinausfahren nicht umspringt.
   const [reportOpen, setReportOpen] = useState(false)
   const [reportTool, setReportTool] = useState<Tool | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  // Löschen nur für Admins und Superadmins; die Datenbank prüft die Rolle noch einmal
+  const auth = useAuth()
+  const canDelete = auth.status === 'signedIn' && isAdmin(auth.profile)
 
   const details = [station.operator, distance !== null && `ca. ${formatDistance(distance)} entfernt`]
     .filter(Boolean)
@@ -75,6 +98,18 @@ function StationCard({
         </Box>
         {/* 48 px Tippfläche; der negative Rand richtet die Icons am Kartenrand aus */}
         <Box sx={{ display: 'flex', mt: -1.5, mr: -1.5 }}>
+          {/* Nur für Admins und Superadmins; gelöscht wird erst nach der Rückfrage */}
+          {canDelete && (
+            <Tooltip title="Station löschen">
+              <IconButton
+                color="error"
+                onClick={() => setDeleteOpen(true)}
+                sx={{ width: 48, height: 48 }}
+              >
+                <DeleteOutlinedIcon />
+              </IconButton>
+            </Tooltip>
+          )}
           <Tooltip title="Problem mit der Station melden">
             <IconButton onClick={() => openReport(null)} sx={{ width: 48, height: 48 }}>
               <ReportProblemOutlinedIcon />
@@ -167,7 +202,87 @@ function StationCard({
         onSent={onReported}
         onClose={() => setReportOpen(false)}
       />
+      {canDelete && (
+        <DeleteStationDialog
+          open={deleteOpen}
+          station={station}
+          onDeleted={onDeleted}
+          onClose={() => setDeleteOpen(false)}
+        />
+      )}
     </Paper>
+  )
+}
+
+type DeleteStationDialogProps = {
+  open: boolean
+  station: Station
+  onDeleted: () => void
+  onClose: () => void
+}
+
+// Rückfrage vor dem Löschen, weil es sich nicht rückgängig machen lässt
+function DeleteStationDialog({ open, onClose, ...contentProps }: DeleteStationDialogProps) {
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+      {/* Der Dialog legt den Inhalt bei jedem Öffnen neu an, eine alte Fehlermeldung
+          ist dann weg */}
+      <DeleteStationDialogContent {...contentProps} onClose={onClose} />
+    </Dialog>
+  )
+}
+
+function DeleteStationDialogContent({
+  station,
+  onDeleted,
+  onClose,
+}: Omit<DeleteStationDialogProps, 'open'>) {
+  const [deleting, setDeleting] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function handleDelete() {
+    setDeleting(true)
+    setFailed(false)
+    try {
+      await deleteStation(station.id)
+      // Schließt die Stationskarte und damit auch diesen Dialog
+      onDeleted()
+    } catch {
+      setFailed(true)
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <>
+      <DialogTitle>Station löschen?</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
+          „{station.name ?? 'Reparaturstation'}“{station.address && ` (${station.address})`} wird
+          mit allen Werkzeugangaben und Meldungen endgültig gelöscht. Das lässt sich nicht
+          rückgängig machen.
+        </DialogContentText>
+        {failed && (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            Das hat nicht geklappt. Prüf deine Internetverbindung und versuch es noch einmal.
+          </Alert>
+        )}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose} sx={{ minHeight: 48 }}>
+          Abbrechen
+        </Button>
+        <Button
+          variant="contained"
+          color="error"
+          loading={deleting}
+          onClick={handleDelete}
+          sx={{ minHeight: 48 }}
+        >
+          Löschen
+        </Button>
+      </DialogActions>
+    </>
   )
 }
 

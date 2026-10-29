@@ -14,6 +14,8 @@ import {
 } from '@mui/material'
 import AccountCircleIcon from '@mui/icons-material/AccountCircle'
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined'
+import AddLocationAltIcon from '@mui/icons-material/AddLocationAlt'
+import AddLocationAltOutlinedIcon from '@mui/icons-material/AddLocationAltOutlined'
 import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike'
 import MapIcon from '@mui/icons-material/Map'
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined'
@@ -47,13 +49,19 @@ const reportsItem: NavItem = {
   icon: <ReportProblemOutlinedIcon />,
   activeIcon: <ReportProblemIcon />,
 }
+const createStationItem: NavItem = {
+  path: '/station-anlegen',
+  label: 'Station anlegen',
+  icon: <AddLocationAltOutlinedIcon />,
+  activeIcon: <AddLocationAltIcon />,
+}
 const createAccountItem: NavItem = {
   path: '/konto-anlegen',
   label: 'Konto anlegen',
   icon: <PersonAddOutlinedIcon />,
   activeIcon: <PersonAddIcon />,
 }
-const adminItems = [reportsItem, createAccountItem]
+const adminItems = [reportsItem, createStationItem, createAccountItem]
 
 const DRAWER_WIDTH = 240
 
@@ -72,7 +80,7 @@ function RootLayout() {
   const profile = auth.status === 'signedIn' ? auth.profile : null
   const drawerItems = [
     ...navItems,
-    ...(isAdmin(profile) ? [reportsItem] : []),
+    ...(isAdmin(profile) ? [reportsItem, createStationItem] : []),
     ...(isSuperadmin(profile) ? [createAccountItem] : []),
   ]
   const activePath = [...tabItems, ...adminItems].find((item) =>

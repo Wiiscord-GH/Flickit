@@ -332,6 +332,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_station: {
+        Args: {
+          station_address?: string
+          station_lat: number
+          station_lng: number
+          station_name?: string
+          station_operator?: string
+          tool_ids?: number[]
+        }
+        Returns: number
+      }
+      delete_station: {
+        Args: { target_station_id: number }
+        Returns: undefined
+      }
       resolve_problem: {
         Args: { target_station_id: number; target_tool_id?: number }
         Returns: undefined

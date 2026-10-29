@@ -47,6 +47,9 @@ export function stationIcon(station: Station, selected: boolean) {
   return selected ? icons.selected : icons.normal
 }
 
+// Gewählter Standort beim Anlegen einer Station (wie eine ausgewählte Station)
+export const newStationIcon = stationMarker('station-marker selected')
+
 export const userLocationIcon = divIcon({
   className: 'user-location',
   html: '<span></span>',
