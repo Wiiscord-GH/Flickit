@@ -339,12 +339,19 @@ function MapPage() {
         {selected && (
           <StationCard
             station={selected}
+            tools={tools}
             distance={distance}
             route={route}
             routeStatus={routeStatus}
             onShowRoute={showRoute}
             // Bei angemeldeten Nutzern hat die Datenbank den Status schon geändert
             onReported={reloadStations}
+            // Station bleibt ausgewählt; die alte Route verschwindet, weil sie zum alten
+            // Standort führen könnte
+            onEdited={() => {
+              selectStation(selected)
+              reloadStations()
+            }}
             onDeleted={() => {
               selectStation(null)
               reloadStations()

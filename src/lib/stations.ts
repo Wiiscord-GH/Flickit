@@ -83,6 +83,33 @@ export async function createStation(station: NewStation) {
   return data
 }
 
+export type StationChanges = {
+  lat: number
+  lng: number
+  name: string // leer = ohne Namen („Reparaturstation“)
+  address: string
+  operator: string
+  status: StationStatus
+  tools: { id: number; status: ToolStatus }[] // alle anderen Werkzeuge gelten als unbekannt
+}
+
+// Station bearbeiten (nur Admins und Superadmins, geprüft in der Datenbank). Ersetzt alle
+// Angaben samt Werkzeugliste. Leere Texte speichert die Datenbank als „keine Angabe“.
+export async function updateStation(stationId: number, changes: StationChanges) {
+  const { error } = await supabase.rpc('update_station', {
+    target_station_id: stationId,
+    station_lat: changes.lat,
+    station_lng: changes.lng,
+    station_name: changes.name,
+    station_address: changes.address,
+    station_operator: changes.operator,
+    station_status: changes.status,
+    tool_ids: changes.tools.map((tool) => tool.id),
+    tool_statuses: changes.tools.map((tool) => tool.status),
+  })
+  if (error) throw error
+}
+
 // Station löschen (nur Admins und Superadmins, geprüft in der Datenbank). Werkzeugangaben
 // und Meldungen der Station werden mitgelöscht.
 export async function deleteStation(stationId: number) {

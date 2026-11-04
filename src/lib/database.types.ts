@@ -351,6 +351,20 @@ export type Database = {
         Args: { target_station_id: number; target_tool_id?: number }
         Returns: undefined
       }
+      update_station: {
+        Args: {
+          station_address: string
+          station_lat: number
+          station_lng: number
+          station_name: string
+          station_operator: string
+          station_status: Database["public"]["Enums"]["station_status"]
+          target_station_id: number
+          tool_ids: number[]
+          tool_statuses: Database["public"]["Enums"]["tool_status"][]
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       report_kind:

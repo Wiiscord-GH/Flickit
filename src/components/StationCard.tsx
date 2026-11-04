@@ -20,6 +20,7 @@ import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import DirectionsIcon from '@mui/icons-material/Directions'
 import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike'
 import DirectionsWalkIcon from '@mui/icons-material/DirectionsWalk'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
 import RemoveCircleOutlinedIcon from '@mui/icons-material/RemoveCircleOutlined'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
@@ -27,6 +28,7 @@ import useAuth from '../hooks/useAuth'
 import { isAdmin } from '../lib/auth'
 import { walkingDuration, type BikeRoute } from '../lib/routing'
 import { deleteStation, type Station, type Tool, type ToolStatus } from '../lib/stations'
+import EditStationSheet from './EditStationSheet'
 import ReportSheet from './ReportSheet'
 
 export type RouteStatus = 'idle' | 'loading' | 'error'
@@ -44,11 +46,13 @@ const STATUS_CHIPS: Record<
 
 type StationCardProps = {
   station: Station
+  tools: Tool[] // Werkzeugkatalog, zum Bearbeiten
   distance: number | null // Luftlinie in Metern; null, solange der Standort fehlt
   route: BikeRoute | null
   routeStatus: RouteStatus
   onShowRoute: () => void
   onReported: () => void
+  onEdited: () => void
   onDeleted: () => void
   onClose: () => void
 }
@@ -56,11 +60,13 @@ type StationCardProps = {
 // Details zur ausgewählten Station, schwebt unten über der Karte
 function StationCard({
   station,
+  tools,
   distance,
   route,
   routeStatus,
   onShowRoute,
   onReported,
+  onEdited,
   onDeleted,
   onClose,
 }: StationCardProps) {
@@ -68,10 +74,12 @@ function StationCard({
   // beim Schließen gesetzt, damit das Formular beim Hinausfahren nicht umspringt.
   const [reportOpen, setReportOpen] = useState(false)
   const [reportTool, setReportTool] = useState<Tool | null>(null)
+  const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
-  // Löschen nur für Admins und Superadmins; die Datenbank prüft die Rolle noch einmal
+  // Bearbeiten und Löschen nur für Admins und Superadmins; die Datenbank prüft die Rolle
+  // noch einmal
   const auth = useAuth()
-  const canDelete = auth.status === 'signedIn' && isAdmin(auth.profile)
+  const canManage = auth.status === 'signedIn' && isAdmin(auth.profile)
 
   const details = [station.operator, distance !== null && `ca. ${formatDistance(distance)} entfernt`]
     .filter(Boolean)
@@ -86,7 +94,13 @@ function StationCard({
     <Paper elevation={6} sx={{ width: '100%', maxWidth: { md: 400 }, p: 2, borderRadius: 4 }}>
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="h6" component="h2" sx={{ lineHeight: 1.3 }}>
+          {/* Mit vier Icons (Admins) bleiben auf 360 px breiten Handys nur gut 110 px:
+              lange Wörter wie „Reparaturstation“ trennen statt überlaufen */}
+          <Typography
+            variant="h6"
+            component="h2"
+            sx={{ lineHeight: 1.3, hyphens: 'auto', overflowWrap: 'break-word' }}
+          >
             {station.name ?? 'Reparaturstation'}
           </Typography>
           {station.address && <Typography variant="body2">{station.address}</Typography>}
@@ -99,16 +113,23 @@ function StationCard({
         {/* 48 px Tippfläche; der negative Rand richtet die Icons am Kartenrand aus */}
         <Box sx={{ display: 'flex', mt: -1.5, mr: -1.5 }}>
           {/* Nur für Admins und Superadmins; gelöscht wird erst nach der Rückfrage */}
-          {canDelete && (
-            <Tooltip title="Station löschen">
-              <IconButton
-                color="error"
-                onClick={() => setDeleteOpen(true)}
-                sx={{ width: 48, height: 48 }}
-              >
-                <DeleteOutlinedIcon />
-              </IconButton>
-            </Tooltip>
+          {canManage && (
+            <>
+              <Tooltip title="Station bearbeiten">
+                <IconButton onClick={() => setEditOpen(true)} sx={{ width: 48, height: 48 }}>
+                  <EditOutlinedIcon />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Station löschen">
+                <IconButton
+                  color="error"
+                  onClick={() => setDeleteOpen(true)}
+                  sx={{ width: 48, height: 48 }}
+                >
+                  <DeleteOutlinedIcon />
+                </IconButton>
+              </Tooltip>
+            </>
           )}
           <Tooltip title="Problem mit der Station melden">
             <IconButton onClick={() => openReport(null)} sx={{ width: 48, height: 48 }}>
@@ -202,13 +223,25 @@ function StationCard({
         onSent={onReported}
         onClose={() => setReportOpen(false)}
       />
-      {canDelete && (
-        <DeleteStationDialog
-          open={deleteOpen}
-          station={station}
-          onDeleted={onDeleted}
-          onClose={() => setDeleteOpen(false)}
-        />
+      {canManage && (
+        <>
+          <EditStationSheet
+            open={editOpen}
+            station={station}
+            tools={tools}
+            onSaved={() => {
+              setEditOpen(false)
+              onEdited()
+            }}
+            onClose={() => setEditOpen(false)}
+          />
+          <DeleteStationDialog
+            open={deleteOpen}
+            station={station}
+            onDeleted={onDeleted}
+            onClose={() => setDeleteOpen(false)}
+          />
+        </>
       )}
     </Paper>
   )

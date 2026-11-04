@@ -20,8 +20,8 @@ type LocationPickerProps = {
   error?: boolean // rot umranden, z. B. wenn ohne Standort abgeschickt wurde
 }
 
-// Standort einer neuen Station wählen: auf die Karte tippen oder den eigenen Standort
-// übernehmen (praktisch, wenn man vor der Station steht)
+// Standort einer Station wählen (anlegen oder bearbeiten): auf die Karte tippen oder den
+// eigenen Standort übernehmen (praktisch, wenn man vor der Station steht)
 function LocationPicker({ value, onChange, error }: LocationPickerProps) {
   const [map, setMap] = useState<LeafletMap | null>(null)
   const [locating, setLocating] = useState(false)
@@ -68,10 +68,12 @@ function LocationPicker({ value, onChange, error }: LocationPickerProps) {
           isolation: 'isolate',
         })}
       >
+        {/* Beim Bearbeiten startet die Karte bei der Station. MapContainer liest center
+            und zoom nur beim ersten Rendern, spätere Änderungen verschieben nichts. */}
         <MapContainer
           ref={setMap}
-          center={OVERVIEW_CENTER}
-          zoom={OVERVIEW_ZOOM}
+          center={value ?? OVERVIEW_CENTER}
+          zoom={value ? PLACE_ZOOM : OVERVIEW_ZOOM}
           attributionControl={false}
           style={{ height: '100%' }}
         >
