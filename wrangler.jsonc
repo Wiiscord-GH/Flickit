@@ -1,0 +1,11 @@
+// Bereitstellung auf Cloudflare Workers (nur statische Dateien, kein eigener Server-Code).
+// Cloudflare baut bei jedem Push auf main mit `npm run build` und lädt dann `dist` hoch.
+{
+  "name": "flickit",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    // Unbekannte Pfade (z. B. /anleitungen beim Neuladen) liefern index.html, React Router übernimmt
+    "not_found_handling": "single-page-application"
+  }
+}

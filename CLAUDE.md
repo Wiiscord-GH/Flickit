@@ -182,6 +182,14 @@ UI text, README, code/SQL comments, policy names and commit messages are **Germa
 - `.env.local` (gitignored): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Only the publishable key may go in the frontend.
 - `SUPABASE_DB_PASSWORD` is exported per terminal session for `db:push` (without it the CLI times out).
 
+## Deployment
+
+- **Cloudflare Workers** (static assets only, free), set up in the dashboard with *Import a repository* (Workers Builds): every push to `main` runs `npm run build` and `npx wrangler deploy`. Config in [wrangler.jsonc](wrangler.jsonc): uploads `dist`, `not_found_handling: single-page-application` so deep links like `/anleitungen` work after a reload.
+- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set as **build** variables in Cloudflare (Vite bakes them in at build time; runtime variables don't reach the frontend).
+- Served over HTTPS, so geolocation works on phones (unlike `vite --host`). Testers use the same cloud DB as development.
+- Chosen over Vercel (Hobby blocks deploys of commits by other people in a private repo) and Netlify (free plan ≈ 20 production deploys/month).
+- Check config without uploading: `npx wrangler deploy --dry-run` (after `npm run build`).
+
 ## Database rules
 
 - Schema changes only through new migrations. Never change things in the dashboard, and never edit or delete a pushed migration.

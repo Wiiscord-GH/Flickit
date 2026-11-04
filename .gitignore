@@ -25,3 +25,6 @@ dist-ssr
 
 # Umgebungsvariablen
 .env
+
+# Cloudflare (lokaler Cache von wrangler)
+.wrangler
